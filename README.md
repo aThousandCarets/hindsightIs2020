@@ -15,8 +15,8 @@ HindsightIs2020 is a maze game built with React Native and Expo. The game genera
 To get started with the project, clone the repository and install the dependencies:
 
 ```sh
-git clone https://github.com/yourusername/HindsightIs2020.git
-cd HindsightIs2020
+git clone https://github.com/aThousandCarets/hindsightIs2020.git
+cd hindsightIs2020
 npm install
 ```
 
@@ -79,10 +79,9 @@ tsconfig.json
 
 ## License
 
-This project is licensed under a proprietary license. All rights are reserved. You may not use, distribute, or modify this code without explicit permission from the author.
+© 2026 aThousandCarets, LLC. All rights reserved.
 
-# Proprietary License
+This project and its source code are the proprietary property of **aThousandCarets, LLC**. You may not use, distribute, or modify this code without prior written permission from aThousandCarets, LLC.
 
-All rights reserved. This code is the property of Maximilian H. Dale. You may not use, distribute, or modify this code without explicit permission from the author.
-
-For inquiries, please contact maxl.dale.11@gmail.com.
+- **Licensing & Legal Inquiries:** legal@athousandcarets.com
+- **General Support:** support@athousandcarets.com
