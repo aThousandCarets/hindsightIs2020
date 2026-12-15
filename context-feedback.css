@@ -1,0 +1,83 @@
+/* Local-only right-click context feedback popover (Basalt, OLED AAA, Linen). */
+.atc-fb-trigger {
+  background: none; border: 0; padding: 0; font: inherit;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 3px;
+}
+.atc-fb-trigger:hover { color: var(--accent); }
+
+.atc-fb-pin {
+  position: fixed; z-index: 65; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  border-radius: 9999px; border: 2px solid var(--accent); background: var(--start-soft);
+  box-shadow: 0 0 0 4px rgba(234, 179, 8, 0.22); pointer-events: none;
+}
+
+.atc-fb-popover {
+  position: fixed; z-index: 70; width: min(320px, calc(100vw - 24px)); padding: 14px;
+  border-radius: 12px; border: 1.5px solid var(--rule); background: var(--card); color: var(--ink);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36); display: grid; gap: 10px;
+  font: 13px/1.45 system-ui, -apple-system, sans-serif;
+}
+
+.atc-fb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.atc-fb-title-wrap, .atc-fb-meta { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.atc-fb-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--start); flex: none; }
+.atc-fb-title { font: 700 11px/1.2 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
+.atc-fb-badge {
+  padding: 2px 6px; border-radius: 5px; border: 1px solid var(--start);
+  background: var(--start-soft); color: var(--start-ink);
+  font: 600 10px/1.3 ui-monospace, monospace; white-space: nowrap;
+}
+.atc-fb-close {
+  min-width: 28px; min-height: 28px; border-radius: 6px; border: 1px solid transparent;
+  background: transparent; color: var(--muted); font: 700 15px/1 ui-monospace, monospace;
+}
+.atc-fb-close:hover { background: var(--hover); color: var(--ink); }
+
+.atc-fb-context {
+  padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--bg);
+  font: 11px/1.4 ui-monospace, monospace;
+}
+.atc-fb-chip { margin: 0; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atc-fb-snippet {
+  margin: 4px 0 0; color: var(--muted); display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.atc-fb-label { display: block; }
+.atc-fb-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.atc-fb-textarea {
+  width: 100%; resize: none; padding: 7px 10px; border-radius: 8px;
+  border: 1px solid var(--rule); background: var(--bg); color: var(--ink);
+  font: 13px/1.4 system-ui, -apple-system, sans-serif;
+}
+.atc-fb-textarea::placeholder { color: var(--muted); }
+.atc-fb-textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-color: var(--accent); }
+
+.atc-fb-actions { display: flex; align-items: center; gap: 8px; }
+.atc-fb-btn {
+  min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--rule);
+  font: 700 12px/1.2 ui-monospace, monospace; text-align: center; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.atc-fb-btn--primary { flex: 1; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.atc-fb-btn--primary:hover { filter: brightness(1.06); }
+.atc-fb-btn--secondary { background: var(--bg); color: var(--ink); }
+.atc-fb-btn--secondary:hover { background: var(--hover); border-color: var(--accent); }
+.atc-fb-hint { margin: 0; text-align: center; font: 10.5px/1.3 ui-monospace, monospace; color: var(--muted); }
+
+html[data-theme="oled"] .atc-fb-popover { border-width: 2px; border-color: var(--reach); box-shadow: none; }
+html[data-theme="linen"] .atc-fb-popover { box-shadow: 0 10px 24px rgba(23, 35, 30, 0.16); }
+
+@media (pointer: coarse) {
+  .atc-fb-close, .atc-fb-btn, .atc-fb-trigger { min-height: 44px; min-width: 44px; }
+  .atc-fb-trigger { display: inline-flex; align-items: center; padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atc-fb-pin, .atc-fb-popover, .atc-fb-btn, .atc-fb-close { transition: none; }
+}
+@media print {
+  #atc-context-feedback { display: none !important; }
+}
