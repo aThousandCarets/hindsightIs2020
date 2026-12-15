@@ -1,0 +1,85 @@
+/* Accessible themes (Warm Basalt, Black Label OLED AAA, Sunlit Linen — WCAG AA/AAA >= 5:1). */
+:root,
+html[data-theme="basalt"] {
+  color-scheme: dark;
+  --bg: #171514;
+  --card: #221f1d;
+  --ink: #f4efe6;
+  --muted: #c2b8aa;
+  --rule: #46403a;
+  --hover: #302b28;
+  --accent: #eab308;
+  --accent-ink: #171514;
+  --board-gap: #12100f;
+  --fog-bg: #322e2b;
+  --fog-edge: #57504a;
+  --fog-ink: #e7dfd3;
+  --reach: #eab308;
+  --path-bg: #ebe2d2;
+  --path-ink: #1c1917;
+  --wall: #090807;
+  --void-bg: #141211;
+  --void-ink: #b8aea2;
+  --start: #22c55e;
+  --start-soft: #1a2d22;
+  --start-ink: #86efac;
+  --finish: #facc15;
+  --finish-ink: #854d0e;
+  --focus: #f59e0b;
+}
+
+html[data-theme="oled"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --card: #0a0a0c;
+  --ink: #ffffff;
+  --muted: #d4d4dc;
+  --rule: #52525b;
+  --hover: #1c1c22;
+  --accent: #fde047;
+  --accent-ink: #000000;
+  --board-gap: #000000;
+  --fog-bg: #18181b;
+  --fog-edge: #71717a;
+  --fog-ink: #ffffff;
+  --reach: #38bdf8;
+  --path-bg: #172554;
+  --path-ink: #ffffff;
+  --wall: #ffffff;
+  --void-bg: #000000;
+  --void-ink: #e4e4e7;
+  --start: #4ade80;
+  --start-soft: #052e16;
+  --start-ink: #bbf7d0;
+  --finish: #fde047;
+  --finish-ink: #fde047;
+  --focus: #fbbf24;
+}
+
+html[data-theme="linen"] {
+  color-scheme: light;
+  --bg: #f6f3ea;
+  --card: #fffdf8;
+  --ink: #17231e;
+  --muted: #46544c;
+  --rule: #b7b3a4;
+  --hover: #ece8dc;
+  --accent: #1f4d3d;
+  --accent-ink: #fffdf8;
+  --board-gap: #dcd7c9;
+  --fog-bg: #e5e2d7;
+  --fog-edge: #9d998a;
+  --fog-ink: #17231e;
+  --reach: #1f4d3d;
+  --path-bg: #fef9ea;
+  --path-ink: #17231e;
+  --wall: #1f4d3d;
+  --void-bg: #cdd3cc;
+  --void-ink: #17231e;
+  --start: #0f766e;
+  --start-soft: #e3f2ee;
+  --start-ink: #0f534d;
+  --finish: #b45309;
+  --finish-ink: #7c2d12;
+  --focus: #9a3412;
+}

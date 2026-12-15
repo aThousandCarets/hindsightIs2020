@@ -1,87 +1,26 @@
-# HindsightIs2020
+# Hindsight is 2020
 
-HindsightIs2020 is a maze game built with React Native and Expo. The game generates a random maze and allows the player to navigate through it by revealing cells. The goal is to find the path from the start to the finish in the fewest moves possible.
+A fast, zero-dependency fog-of-war maze puzzle game for the web.
 
-## Table of Contents
+Begin at the glowing **Start** tile along the bottom edge and uncover the hidden winding path upward to the **Finish** tile on the top edge. Every revealed path tile extends your streak; every void tile costs a move, resets your streak, and snaps adjoining walls into view in hindsight.
 
-- [Installation](#installation)
-- [Usage](#usage)
-- [Project Structure](#project-structure)
-- [Scripts](#scripts)
-- [License](#license)
+## Features
 
-## Installation
+- **Daily UTC & Practice modes** across **5×5**, **7×7**, and **9×9** chordless grids (guaranteed solvable, zero 2×2 path clumps).
+- **Accessible by design:** Full keyboard navigation (`Arrow` keys / `WASD` + `Enter` / `Space`), semantic `role="grid"` + `aria-live="polite"` status announcements, reduced-motion haptic guard, and three WCAG AA/AAA themes (**Warm Basalt**, **Black Label OLED**, and **Sunlit Linen**).
+- **Spoiler-free sharing:** Copy a compact move-rhythm summary card without revealing the maze geometry.
+- **Static & zero dependencies:** Pure HTML, CSS, and vanilla JavaScript.
 
-To get started with the project, clone the repository and install the dependencies:
+## Local Verification
 
-```sh
-git clone https://github.com/aThousandCarets/hindsightIs2020.git
-cd hindsightIs2020
-npm install
-```
-
-## Usage
-
-To start the development server, run:
+Run the built-in Node test suite from this repository:
 
 ```sh
-npm run start
+node --test tests/*.mjs
 ```
-
-You can also run the project on specific platforms:
-
-```sh
-npm run android
-npm run ios
-npm run web
-```
-
-## Project Structure
-
-```
-.expo/
-.gitignore
-app.config.ts
-app.json
-AppEntry.js
-assets/
-babel.config.js
-package.json
-src/
-  App.tsx
-  v1/
-  v2/
-  v3/
-  v4/
-test/
-tsconfig.json
-```
-
-- **.expo/**: Expo configuration files.
-- **assets/**: Contains images and icons used in the project.
-- **src/**: Contains the source code of the project.
-  - **App.tsx**: The main entry point of the application.
-  - **v1/**, **v2/**, **v3/**, **v4/**: Different versions of the maze generation and rendering logic.
-- **test/**: Contains test files.
-- **app.config.ts**: Expo configuration file.
-- **app.json**: Expo configuration file.
-- **AppEntry.js**: Entry point for the Expo application.
-- **babel.config.js**: Babel configuration file.
-- **package.json**: Project dependencies and scripts.
-- **tsconfig.json**: TypeScript configuration file.
-
-## Scripts
-
-- `npm run start`: Starts the development server.
-- `npm run android`: Runs the project on an Android emulator or device.
-- `npm run ios`: Runs the project on an iOS simulator or device.
-- `npm run web`: Runs the project in a web browser.
 
 ## License
 
 © 2026 aThousandCarets, LLC. All rights reserved.
 
 This project and its source code are the proprietary property of **aThousandCarets, LLC**. You may not use, distribute, or modify this code without prior written permission from aThousandCarets, LLC.
-
-- **Licensing & Legal Inquiries:** legal@athousandcarets.com
-- **General Support:** support@athousandcarets.com
