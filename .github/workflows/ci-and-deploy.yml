@@ -1,0 +1,1203 @@
+# Hindsight is 2020 (`000-hindsight-is-2020`) — SHA-Pinned Auto-CI/CD + Auto-Rollback-Halt
+#
+# Security & Release Invariants:
+#   - GitHub-hosted `ubuntu-latest` runners ONLY (public repository boundary).
+#   - Top-level `permissions: {}`; zero `pull_request_target`; every third-party action
+#     pinned to an immutable 40-char commit SHA (`actions/checkout` v6.0.3 +
+#     `actions/setup-node` v6.0.0 on Node 24, zero floating tags).
+#   - Isolated `0700` per-run scratch under `${RUNNER_TEMP}/000-hindsight-is-2020/<run_id>`
+#     with `if: always()` cleanup; Cloudflare & GitHub bearer tokens passed strictly via
+#     `0600` temp `curl -K` config files (zero secrets in argv or logs).
+#   - Stage 1 (`verify`): JS syntax checks, unit & HTML wiring tests, clean static staging,
+#     compat-routes verification, and fail-closed public leak & hygiene scan (source + dist).
+#   - Stage 2 (`deploy-dev`): gated on `push` to `dev` + `vars.AUTO_CD_ENABLED == 'true'`
+#     (or manual `workflow_dispatch` on `dev`, `staging` environment); deploys Cloudflare
+#     Pages preview (`--branch dev`) + bounded smoke probe.
+#   - Stage 3 (`deploy-main`): gated on `push` to `master` + `vars.AUTO_CD_ENABLED == 'true'`
+#     (or manual `workflow_dispatch` on `master`, `production` environment); fails closed
+#     FIRST if `vars.MAIN_HALTED == 'true'` or an open `[MAIN_HALTED] 000-hindsight-is-2020`
+#     / `main-halted` issue exists, fails closed if prior known-good deployment ID lookup
+#     fails, deploys production to Cloudflare Pages (`--branch main`) without a premature
+#     update manifest, runs adaptive post-deploy dwell (`3m -> 20m` driven by
+#     `vars.PROD_FAILURE_SCORE`), publishes `/verified-release.json` strictly AFTER full
+#     dwell passes, and on failure auto-rolls back via Pages API, confirms restored health,
+#     emits a `rolled_back_to_safe` manifest, and opens a `[MAIN_HALTED] 000-hindsight-is-2020`
+#     issue so subsequent pushes halt until closed.
+#
+# © 2026 aThousandCarets, LLC. All rights reserved.
+
+name: Hindsight is 2020 CI & Auto-CD
+
+on:
+  push:
+    branches:
+      - dev
+      - master
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: hindsightis2020-cicd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REPO_SLUG: 000-hindsight-is-2020
+  PAGES_PROJECT: hindsightis2020
+  PROD_URL: https://hindsightis2020.us
+  HTML_MARKER: "<title>Hindsight is 2020</title>"
+  WRANGLER_VERSION: "4.173.1"
+
+jobs:
+  verify:
+    name: Stage 1 · Verify Tests, Syntax, Compat & Public Leak Guard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Provision isolated 0700 per-run scratch
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          RUN_ROOT="${RUNNER_TEMP}/${REPO_SLUG}/${RUN_ID}"
+          RUN_CACHE="${RUN_ROOT}/verify"
+          mkdir -p "${RUN_CACHE}/site-dist" "${RUN_CACHE}/tmp"
+          chmod 0700 "${RUNNER_TEMP}/${REPO_SLUG}" "${RUN_ROOT}" "${RUN_CACHE}"
+          {
+            echo "RUN_CACHE=${RUN_CACHE}"
+            echo "SITE_DIST=${RUN_CACHE}/site-dist"
+            echo "TMPDIR=${RUN_CACHE}/tmp"
+          } >> "${GITHUB_ENV}"
+
+      - name: Checkout repository (SHA-pinned v6.0.3, SHA-256 repo support)
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Setup Node.js 24 (SHA-pinned v6.0.0)
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: "24"
+
+      - name: Run JS syntax checks, unit & HTML wiring tests
+        run: |
+          set -euo pipefail
+          node --version
+          for f in *.js; do
+            [[ -f "$f" ]] || continue
+            node --check "$f"
+          done
+          node --test tests/*.mjs
+
+      - name: Stage clean static output & verify compat-routes
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const srcRoot = process.cwd();
+            const dstRoot = process.env.SITE_DIST;
+            const marker = process.env.HTML_MARKER;
+            const excluded = new Set([
+              "tests", "node_modules", "target", "README.md", "CNAME",
+              "compat-routes.json", "AGENTS.md", "CLAUDE.md", "GEMINI.md"
+            ]);
+            const isForbiddenEnv = (name) =>
+              name.startsWith(".env") &&
+              !name.endsWith(".example") &&
+              !name.endsWith(".template") &&
+              !name.endsWith(".sample") &&
+              !name.endsWith(".schema");
+
+            let files = 0;
+            function walk(curSrc, curDst, atRoot) {
+              for (const ent of fs.readdirSync(curSrc, { withFileTypes: true })) {
+                const name = ent.name;
+                if (atRoot && ((name.startsWith(".") && name !== ".well-known") || excluded.has(name))) {
+                  continue;
+                }
+                if (name === ".git" || isForbiddenEnv(name)) {
+                  throw new Error(`Refused forbidden entry in static output: ${name}`);
+                }
+                const srcPath = path.join(curSrc, name);
+                const dstPath = path.join(curDst, name);
+                const st = fs.lstatSync(srcPath);
+                if (st.isSymbolicLink()) {
+                  if (atRoot) continue;
+                  throw new Error(`Refused symlink in static output: ${srcPath}`);
+                }
+                if (st.isDirectory()) {
+                  fs.mkdirSync(dstPath, { recursive: true });
+                  walk(srcPath, dstPath, false);
+                } else if (st.isFile()) {
+                  fs.copyFileSync(srcPath, dstPath);
+                  files += 1;
+                }
+              }
+            }
+            walk(srcRoot, dstRoot, true);
+            if (files === 0) throw new Error("Staged static output is empty");
+
+            const manifest = JSON.parse(fs.readFileSync(path.join(srcRoot, "compat-routes.json"), "utf8"));
+            const minBytes = Number(manifest.min_bytes ?? 200);
+            for (const route of manifest.routes ?? []) {
+              const clean = route.replace(/^\/+/, "");
+              const cands = clean === ""
+                ? ["index.html"]
+                : (clean.endsWith("/") ? [`${clean}index.html`] : [clean, `${clean}/index.html`]);
+              const hit = cands
+                .map((rel) => path.join(dstRoot, rel))
+                .find((p) => fs.existsSync(p) && fs.lstatSync(p).isFile());
+              if (!hit) throw new Error(`Compat route missing in staged output: ${route}`);
+              const size = fs.statSync(hit).size;
+              if (size < minBytes) {
+                throw new Error(`Compat route ${route} too small (${size}B < ${minBytes}B)`);
+              }
+            }
+
+            const idx = fs.readFileSync(path.join(dstRoot, "index.html"), "utf8");
+            if (!idx.includes(marker)) {
+              throw new Error("Expected HTML marker missing from staged index.html");
+            }
+            console.log(`Staged ${files} static file(s); verified ${(manifest.routes ?? []).length} compat route(s).`);
+          '
+
+      - name: Run fail-closed public leak & hygiene scan (source + staged output)
+        run: |
+          set -euo pipefail
+          if [[ ! -d "${SITE_DIST}" ]]; then
+            echo "::error::Expected staged static output directory missing; failing closed." >&2
+            exit 1
+          fi
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const skipDirs = new Set([".git", "node_modules", ".wrangler"]);
+            const tokenRules = [
+              ["github-fine-pat", /github_pat_[A-Za-z0-9_-]{18,}/],
+              ["github-classic-pat", /ghp_[A-Za-z0-9_-]{18,}/],
+              ["stripe-live-secret", /sk_live_[A-Za-z0-9_-]{12,}/],
+              ["stripe-live-restricted", /rk_live_[A-Za-z0-9_-]{12,}/],
+              ["stripe-webhook-secret", /whsec_[A-Za-z0-9_-]{14,}/],
+              ["aws-access-key", /AKIA[A-Za-z0-9]{16,}/],
+              ["anthropic-key", /sk-ant-[A-Za-z0-9_-]{16,}/],
+              ["openai-key", /sk-proj-[A-Za-z0-9_-]{16,}/],
+              ["pem-private-key", new RegExp("-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}")],
+              ["macos-home-path", new RegExp("(?:^|[^A-Za-z0-9_])/" + "Users/[A-Za-z0-9._-]+/")],
+              ["windows-home-path", new RegExp("C:\\\\" + "Users\\\\[A-Za-z0-9._-]+\\\\")],
+            ];
+            const isForbiddenEnv = (name) =>
+              name.startsWith(".env") &&
+              !name.endsWith(".example") &&
+              !name.endsWith(".template") &&
+              !name.endsWith(".sample") &&
+              !name.endsWith(".schema");
+
+            let files = 0;
+            const findings = [];
+            function scanDir(dir, strictSymlink, rootLabel) {
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const name = ent.name;
+                if (skipDirs.has(name)) continue;
+                const full = path.join(dir, name);
+                const rel = `${rootLabel}/${path.relative(dir, full)}`;
+                if (isForbiddenEnv(name)) {
+                  findings.push(`${rel}: forbidden .env file`);
+                  continue;
+                }
+                const st = fs.lstatSync(full);
+                if (st.isSymbolicLink()) {
+                  if (strictSymlink) findings.push(`${rel}: symlink forbidden in staged output`);
+                  continue;
+                }
+                if (st.isDirectory()) {
+                  scanDir(full, strictSymlink, rel);
+                } else if (st.isFile()) {
+                  files += 1;
+                  if (st.size > 2 * 1024 * 1024) continue;
+                  const buf = fs.readFileSync(full);
+                  if (buf.includes(0)) continue;
+                  const lines = buf.toString("utf8").split(/\r?\n/);
+                  for (let i = 0; i < lines.length; i += 1) {
+                    const line = lines[i];
+                    for (const [rule, rx] of tokenRules) {
+                      if (rx.test(line)) {
+                        findings.push(`${rel}:${i + 1} [${rule}]`);
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            scanDir(process.cwd(), false, "src");
+            scanDir(path.resolve(process.env.SITE_DIST), true, "dist");
+            if (findings.length > 0) {
+              console.error(`Public leak scan FAILED (${findings.length} finding(s)):\n` + findings.slice(0, 10).join("\n"));
+              process.exit(1);
+            }
+            console.log(`Public leak scan PASS (${files} file(s) scanned across source + staged dist).`);
+          '
+
+      - name: Clean up isolated per-run scratch
+        if: always()
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          RUN_ROOT="${RUNNER_TEMP}/${REPO_SLUG}/${RUN_ID}"
+          RUN_CACHE="${RUN_ROOT}/verify"
+          if [[ -n "${RUN_ID}" && -d "${RUN_CACHE}" ]]; then
+            rm -rf "${RUN_CACHE}"
+            rmdir "${RUN_ROOT}" 2>/dev/null || true
+          fi
+
+  deploy-dev:
+    name: Stage 2 · Deploy Preview (dev) & Smoke Probe
+    needs: verify
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/dev' && vars.AUTO_CD_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ steps.deploy.outputs.preview_url }}
+    permissions:
+      contents: read
+    steps:
+      - name: Provision isolated 0700 per-run scratch
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          RUN_ROOT="${RUNNER_TEMP}/${REPO_SLUG}/${RUN_ID}"
+          RUN_CACHE="${RUN_ROOT}/deploy-dev"
+          mkdir -p "${RUN_CACHE}/site-dist" "${RUN_CACHE}/wrangler-logs" "${RUN_CACHE}/xdg-config" "${RUN_CACHE}/tmp"
+          chmod 0700 "${RUNNER_TEMP}/${REPO_SLUG}" "${RUN_ROOT}" "${RUN_CACHE}"
+          {
+            echo "RUN_CACHE=${RUN_CACHE}"
+            echo "SITE_DIST=${RUN_CACHE}/site-dist"
+            echo "WRANGLER_LOG_PATH=${RUN_CACHE}/wrangler-logs"
+            echo "XDG_CONFIG_HOME=${RUN_CACHE}/xdg-config"
+            echo "WRANGLER_HIDE_BANNER=true"
+            echo "WRANGLER_SEND_METRICS=false"
+            echo "TMPDIR=${RUN_CACHE}/tmp"
+          } >> "${GITHUB_ENV}"
+
+      - name: Verify Cloudflare credentials (fail-closed)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_API_TOKEN}" || -z "${CLOUDFLARE_ACCOUNT_ID}" ]]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret; failing closed." >&2
+            exit 1
+          fi
+          if [[ ! "${CLOUDFLARE_ACCOUNT_ID}" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Malformed CLOUDFLARE_ACCOUNT_ID format; failing closed." >&2
+            exit 1
+          fi
+
+      - name: Checkout repository (SHA-pinned v6.0.3, SHA-256 repo support)
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Setup Node.js 24 (SHA-pinned v6.0.0)
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: "24"
+
+      - name: Stage clean static payload & pre-upload leak scan
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const srcRoot = process.cwd();
+            const dstRoot = process.env.SITE_DIST;
+            const excluded = new Set([
+              "tests", "node_modules", "target", "README.md", "CNAME",
+              "compat-routes.json", "AGENTS.md", "CLAUDE.md", "GEMINI.md"
+            ]);
+            const tokenRules = [
+              ["github-fine-pat", /github_pat_[A-Za-z0-9_-]{18,}/],
+              ["github-classic-pat", /ghp_[A-Za-z0-9_-]{18,}/],
+              ["stripe-live-secret", /sk_live_[A-Za-z0-9_-]{12,}/],
+              ["stripe-live-restricted", /rk_live_[A-Za-z0-9_-]{12,}/],
+              ["stripe-webhook-secret", /whsec_[A-Za-z0-9_-]{14,}/],
+              ["aws-access-key", /AKIA[A-Za-z0-9]{16,}/],
+              ["anthropic-key", /sk-ant-[A-Za-z0-9_-]{16,}/],
+              ["openai-key", /sk-proj-[A-Za-z0-9_-]{16,}/],
+              ["pem-private-key", new RegExp("-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}")],
+              ["macos-home-path", new RegExp("(?:^|[^A-Za-z0-9_])/" + "Users/[A-Za-z0-9._-]+/")],
+              ["windows-home-path", new RegExp("C:\\\\" + "Users\\\\[A-Za-z0-9._-]+\\\\")],
+            ];
+            const isForbiddenEnv = (name) =>
+              name.startsWith(".env") &&
+              !name.endsWith(".example") &&
+              !name.endsWith(".template") &&
+              !name.endsWith(".sample") &&
+              !name.endsWith(".schema");
+
+            let files = 0;
+            const findings = [];
+            function walk(curSrc, curDst, atRoot) {
+              for (const ent of fs.readdirSync(curSrc, { withFileTypes: true })) {
+                const name = ent.name;
+                if (atRoot && ((name.startsWith(".") && name !== ".well-known") || excluded.has(name))) {
+                  continue;
+                }
+                if (name === ".git" || isForbiddenEnv(name)) {
+                  throw new Error(`Refused forbidden entry in static output: ${name}`);
+                }
+                const srcPath = path.join(curSrc, name);
+                const dstPath = path.join(curDst, name);
+                const st = fs.lstatSync(srcPath);
+                if (st.isSymbolicLink()) {
+                  if (atRoot) continue;
+                  throw new Error(`Refused symlink in static output: ${srcPath}`);
+                }
+                if (st.isDirectory()) {
+                  fs.mkdirSync(dstPath, { recursive: true });
+                  walk(srcPath, dstPath, false);
+                } else if (st.isFile()) {
+                  fs.copyFileSync(srcPath, dstPath);
+                  files += 1;
+                  if (st.size <= 2 * 1024 * 1024) {
+                    const buf = fs.readFileSync(dstPath);
+                    if (!buf.includes(0)) {
+                      const rel = path.relative(dstRoot, dstPath);
+                      const lines = buf.toString("utf8").split(/\r?\n/);
+                      for (let i = 0; i < lines.length; i += 1) {
+                        for (const [rule, rx] of tokenRules) {
+                          if (rx.test(lines[i])) findings.push(`dist/${rel}:${i + 1} [${rule}]`);
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            walk(srcRoot, dstRoot, true);
+            if (files === 0) throw new Error("Staged static output is empty");
+            if (findings.length > 0) {
+              throw new Error(`Pre-upload leak scan FAILED (${findings.length}): ${findings.slice(0, 5).join(", ")}`);
+            }
+            console.log(`Staged ${files} clean static file(s) for preview deploy.`);
+          '
+
+      - name: Deploy preview to Cloudflare Pages (branch dev)
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          DEPLOY_LOG="${RUN_CACHE}/wrangler-deploy.log"
+          npx --yes "wrangler@${WRANGLER_VERSION}" pages deploy "${SITE_DIST}" \
+            --project-name "${PAGES_PROJECT}" \
+            --branch dev \
+            --commit-hash "${GIT_SHA}" \
+            --commit-dirty=true > "${DEPLOY_LOG}" 2>&1 || {
+              echo "::error::Cloudflare Pages preview deploy failed." >&2
+              tail -n 20 "${DEPLOY_LOG}" >&2 || true
+              exit 1
+            }
+          PREVIEW_URL="$(node -e '
+            const fs = require("node:fs");
+            const raw = fs.readFileSync(process.argv[1], "utf8").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
+            const m = raw.match(/https:\/\/[a-zA-Z0-9.-]+\.pages\.dev/);
+            process.stdout.write(m ? m[0] : "");
+          ' "${DEPLOY_LOG}")"
+          if [[ -z "${PREVIEW_URL}" ]]; then
+            PREVIEW_URL="https://dev.${PAGES_PROJECT}.pages.dev"
+          fi
+          echo "preview_url=${PREVIEW_URL}" >> "${GITHUB_OUTPUT}"
+          echo "Deployed preview URL: ${PREVIEW_URL}"
+
+      - name: Run bounded post-deploy smoke probe (preview)
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          BODY_FILE="${RUN_CACHE}/probe-body.html"
+          MAX_ATTEMPTS=6
+          DELAY_SECS=5
+          PASSED=0
+          LAST_CODE="000"
+          LAST_BYTES=0
+          for attempt in $(seq 1 "${MAX_ATTEMPTS}"); do
+            HTTP_CODE="$(curl -sS -L --connect-timeout 5 --max-time 15 -o "${BODY_FILE}" -w '%{http_code}' "${PREVIEW_URL}/" || echo "000")"
+            BODY_BYTES="$(wc -c < "${BODY_FILE}" 2>/dev/null | tr -d ' ' || echo 0)"
+            LAST_CODE="${HTTP_CODE}"
+            LAST_BYTES="${BODY_BYTES}"
+            if [[ "${HTTP_CODE}" =~ ^5 ]]; then
+              echo "Attempt ${attempt}/${MAX_ATTEMPTS}: server error HTTP ${HTTP_CODE} on ${PREVIEW_URL}/" >&2
+            elif [[ "${HTTP_CODE}" == "200" && "${BODY_BYTES}" -ge 200 ]] && grep -Fq "${HTML_MARKER}" "${BODY_FILE}"; then
+              echo "Preview smoke probe PASSED on attempt ${attempt}/${MAX_ATTEMPTS}: HTTP 200 (${BODY_BYTES}B, marker verified)."
+              PASSED=1
+              break
+            else
+              echo "Attempt ${attempt}/${MAX_ATTEMPTS}: HTTP ${HTTP_CODE}, ${BODY_BYTES}B, marker check pending..."
+            fi
+            if [[ "${attempt}" -lt "${MAX_ATTEMPTS}" ]]; then
+              sleep "${DELAY_SECS}"
+            fi
+          done
+          if [[ "${PASSED}" -ne 1 ]]; then
+            echo "::error::Preview smoke probe FAILED on ${PREVIEW_URL}/ after ${MAX_ATTEMPTS} attempts (last HTTP=${LAST_CODE}, bytes=${LAST_BYTES})." >&2
+            exit 1
+          fi
+          {
+            echo "### Preview Deployed (\`${PAGES_PROJECT}\` · \`dev\`)"
+            echo ""
+            echo "- **Commit:** \`${GIT_SHA:0:12}\`"
+            echo "- **Preview URL:** ${PREVIEW_URL}/"
+            echo "- **Smoke Probe:** HTTP 200 · ${LAST_BYTES}B · marker verified · zero 5xx"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Clean up isolated per-run scratch
+        if: always()
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          RUN_ROOT="${RUNNER_TEMP}/${REPO_SLUG}/${RUN_ID}"
+          RUN_CACHE="${RUN_ROOT}/deploy-dev"
+          if [[ -n "${RUN_ID}" && -d "${RUN_CACHE}" ]]; then
+            rm -rf "${RUN_CACHE}"
+            rmdir "${RUN_ROOT}" 2>/dev/null || true
+          fi
+
+  deploy-main:
+    name: Stage 3 · Deploy Prod (master) + Adaptive Dwell & Auto-Rollback-Halt
+    needs: verify
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.AUTO_CD_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://hindsightis2020.us
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check MAIN_HALTED env & GitHub issue gate FIRST (fail-closed)
+        env:
+          MAIN_HALTED: ${{ vars.MAIN_HALTED }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: |
+          set -euo pipefail
+          if [[ "${MAIN_HALTED}" == "true" ]]; then
+            echo "::error::MAIN_HALTED variable is set to 'true'. Refusing production deploy until operator investigates and clears MAIN_HALTED." >&2
+            {
+              echo "### Production Deploy BLOCKED (\`MAIN_HALTED\`)"
+              echo ""
+              echo "- **Gate:** \`vars.MAIN_HALTED == 'true'\` (\`production\` environment)"
+              echo "- **Action required:** Inspect prior rollback incident, verify live health on ${PROD_URL}/, and clear \`MAIN_HALTED\` in GitHub Environment settings before retrying."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 1
+          fi
+
+          if [[ -z "${GITHUB_TOKEN}" || -z "${GITHUB_REPOSITORY}" ]]; then
+            echo "::error::Missing GITHUB_TOKEN or GITHUB_REPOSITORY for MAIN_HALTED issue gate; failing closed." >&2
+            exit 1
+          fi
+
+          GH_API="${GITHUB_API_URL:-https://api.github.com}"
+          GH_CFG="$(umask 077 && mktemp "${RUNNER_TEMP}/gh-halt-auth.XXXXXX")"
+          ISSUES_ALL="$(umask 077 && mktemp "${RUNNER_TEMP}/gh-halt-all.XXXXXX")"
+          ISSUES_LABELED="$(umask 077 && mktemp "${RUNNER_TEMP}/gh-halt-labeled.XXXXXX")"
+          trap 'rm -f "${GH_CFG}" "${ISSUES_ALL}" "${ISSUES_LABELED}"' EXIT
+          (umask 077 && printf 'header = "Authorization: Bearer %s"\n' "${GITHUB_TOKEN}" > "${GH_CFG}")
+
+          if ! curl -sS --fail --connect-timeout 5 --max-time 20 -K "${GH_CFG}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "${GH_API}/repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
+            -o "${ISSUES_ALL}"; then
+            echo "::error::Failed to query GitHub issues for MAIN_HALTED gate; failing closed." >&2
+            exit 1
+          fi
+
+          if ! curl -sS --fail --connect-timeout 5 --max-time 20 -K "${GH_CFG}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "${GH_API}/repos/${GITHUB_REPOSITORY}/issues?state=open&labels=main-halted&per_page=100" \
+            -o "${ISSUES_LABELED}"; then
+            echo "::error::Failed to query labeled GitHub issues for MAIN_HALTED gate; failing closed." >&2
+            exit 1
+          fi
+
+          HALT_ISSUES="$(node -e '
+            const fs = require("node:fs");
+            const seen = new Set();
+            const matched = [];
+            for (const file of process.argv.slice(1)) {
+              const items = JSON.parse(fs.readFileSync(file, "utf8"));
+              if (!Array.isArray(items)) {
+                throw new Error("Unexpected GitHub issues API response shape");
+              }
+              for (const it of items) {
+                if (!it || it.pull_request) continue;
+                const title = String(it.title || "").trim();
+                const labels = Array.isArray(it.labels)
+                  ? it.labels.map((l) => String(l?.name || "").trim().toLowerCase())
+                  : [];
+                const trustedAuthor =
+                  it.user?.login === "github-actions[bot]" ||
+                  ["OWNER", "MEMBER", "COLLABORATOR"].includes(String(it.author_association || "").toUpperCase());
+                if ((trustedAuthor && title === "[MAIN_HALTED] 000-hindsight-is-2020") || labels.includes("main-halted")) {
+                  const num = Number(it.number);
+                  if (Number.isInteger(num) && !seen.has(num)) {
+                    seen.add(num);
+                    matched.push(`#${num}`);
+                  }
+                }
+              }
+            }
+            if (matched.length > 0) process.stdout.write(matched.join(", "));
+          ' "${ISSUES_ALL}" "${ISSUES_LABELED}")"
+
+          if [[ -n "${HALT_ISSUES}" ]]; then
+            echo "::error::Open MAIN_HALTED issue(s) detected (${HALT_ISSUES}). Refusing production deploy until closed." >&2
+            {
+              echo "### Production Deploy BLOCKED (\`[MAIN_HALTED] 000-hindsight-is-2020\`)"
+              echo ""
+              echo "- **Gate:** Open halt issue(s): \`${HALT_ISSUES}\`"
+              echo "- **Action required:** Inspect prior rollback incident, verify live health on ${PROD_URL}/, and close \`${HALT_ISSUES}\` before retrying."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 1
+          fi
+
+      - name: Provision isolated 0700 per-run scratch
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          RUN_ROOT="${RUNNER_TEMP}/${REPO_SLUG}/${RUN_ID}"
+          RUN_CACHE="${RUN_ROOT}/deploy-main"
+          mkdir -p "${RUN_CACHE}/site-dist" "${RUN_CACHE}/wrangler-logs" "${RUN_CACHE}/xdg-config" "${RUN_CACHE}/tmp"
+          chmod 0700 "${RUNNER_TEMP}/${REPO_SLUG}" "${RUN_ROOT}" "${RUN_CACHE}"
+          {
+            echo "RUN_CACHE=${RUN_CACHE}"
+            echo "SITE_DIST=${RUN_CACHE}/site-dist"
+            echo "WRANGLER_LOG_PATH=${RUN_CACHE}/wrangler-logs"
+            echo "XDG_CONFIG_HOME=${RUN_CACHE}/xdg-config"
+            echo "WRANGLER_HIDE_BANNER=true"
+            echo "WRANGLER_SEND_METRICS=false"
+            echo "TMPDIR=${RUN_CACHE}/tmp"
+          } >> "${GITHUB_ENV}"
+
+      - name: Verify Cloudflare credentials (fail-closed)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_API_TOKEN}" || -z "${CLOUDFLARE_ACCOUNT_ID}" ]]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret; failing closed." >&2
+            exit 1
+          fi
+          if [[ ! "${CLOUDFLARE_ACCOUNT_ID}" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+            echo "::error::Malformed CLOUDFLARE_ACCOUNT_ID format; failing closed." >&2
+            exit 1
+          fi
+
+      - name: Checkout repository (SHA-pinned v6.0.3, SHA-256 repo support)
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Setup Node.js 24 (SHA-pinned v6.0.0)
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: "24"
+
+      - name: Stage clean static payload & pre-upload leak scan
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const srcRoot = process.cwd();
+            const dstRoot = process.env.SITE_DIST;
+            const excluded = new Set([
+              "tests", "node_modules", "target", "README.md", "CNAME",
+              "compat-routes.json", "AGENTS.md", "CLAUDE.md", "GEMINI.md"
+            ]);
+            const tokenRules = [
+              ["github-fine-pat", /github_pat_[A-Za-z0-9_-]{18,}/],
+              ["github-classic-pat", /ghp_[A-Za-z0-9_-]{18,}/],
+              ["stripe-live-secret", /sk_live_[A-Za-z0-9_-]{12,}/],
+              ["stripe-live-restricted", /rk_live_[A-Za-z0-9_-]{12,}/],
+              ["stripe-webhook-secret", /whsec_[A-Za-z0-9_-]{14,}/],
+              ["aws-access-key", /AKIA[A-Za-z0-9]{16,}/],
+              ["anthropic-key", /sk-ant-[A-Za-z0-9_-]{16,}/],
+              ["openai-key", /sk-proj-[A-Za-z0-9_-]{16,}/],
+              ["pem-private-key", new RegExp("-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}")],
+              ["macos-home-path", new RegExp("(?:^|[^A-Za-z0-9_])/" + "Users/[A-Za-z0-9._-]+/")],
+              ["windows-home-path", new RegExp("C:\\\\" + "Users\\\\[A-Za-z0-9._-]+\\\\")],
+            ];
+            const isForbiddenEnv = (name) =>
+              name.startsWith(".env") &&
+              !name.endsWith(".example") &&
+              !name.endsWith(".template") &&
+              !name.endsWith(".sample") &&
+              !name.endsWith(".schema");
+
+            let files = 0;
+            const findings = [];
+            function walk(curSrc, curDst, atRoot) {
+              for (const ent of fs.readdirSync(curSrc, { withFileTypes: true })) {
+                const name = ent.name;
+                if (atRoot && ((name.startsWith(".") && name !== ".well-known") || excluded.has(name))) {
+                  continue;
+                }
+                if (name === ".git" || isForbiddenEnv(name)) {
+                  throw new Error(`Refused forbidden entry in static output: ${name}`);
+                }
+                const srcPath = path.join(curSrc, name);
+                const dstPath = path.join(curDst, name);
+                const st = fs.lstatSync(srcPath);
+                if (st.isSymbolicLink()) {
+                  if (atRoot) continue;
+                  throw new Error(`Refused symlink in static output: ${srcPath}`);
+                }
+                if (st.isDirectory()) {
+                  fs.mkdirSync(dstPath, { recursive: true });
+                  walk(srcPath, dstPath, false);
+                } else if (st.isFile()) {
+                  fs.copyFileSync(srcPath, dstPath);
+                  files += 1;
+                  if (st.size <= 2 * 1024 * 1024) {
+                    const buf = fs.readFileSync(dstPath);
+                    if (!buf.includes(0)) {
+                      const rel = path.relative(dstRoot, dstPath);
+                      const lines = buf.toString("utf8").split(/\r?\n/);
+                      for (let i = 0; i < lines.length; i += 1) {
+                        for (const [rule, rx] of tokenRules) {
+                          if (rx.test(lines[i])) findings.push(`dist/${rel}:${i + 1} [${rule}]`);
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            walk(srcRoot, dstRoot, true);
+            if (files === 0) throw new Error("Staged static output is empty");
+            if (findings.length > 0) {
+              throw new Error(`Pre-upload leak scan FAILED (${findings.length}): ${findings.slice(0, 5).join(", ")}`);
+            }
+            const premManifest = path.join(dstRoot, "verified-release.json");
+            if (fs.existsSync(premManifest)) fs.rmSync(premManifest);
+            console.log(`Staged ${files} clean static file(s) for production deploy.`);
+          '
+
+      - name: Record previous known-good Pages deployment ID
+        id: prev
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          AUTH_CFG="${RUN_CACHE}/cf-auth.cfg"
+          PROJECT_JSON="${RUN_CACHE}/cf-project.json"
+          LIST_JSON="${RUN_CACHE}/cf-list.json"
+          trap 'rm -f "${AUTH_CFG}" "${PROJECT_JSON}" "${LIST_JSON}"' EXIT
+          (umask 077 && printf 'header = "Authorization: Bearer %s"\n' "${CLOUDFLARE_API_TOKEN}" > "${AUTH_CFG}")
+          PREV_ID=""
+          if curl -sS --fail --connect-timeout 5 --max-time 20 -K "${AUTH_CFG}" \
+            -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PAGES_PROJECT}" \
+            -o "${PROJECT_JSON}"; then
+            PREV_ID="$(node -e '
+              const fs = require("node:fs");
+              const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+              const id = String(data?.result?.canonical_deployment?.id || data?.result?.latest_deployment?.id || "").trim();
+              if (/^[a-zA-Z0-9_-]{8,64}$/.test(id)) process.stdout.write(id);
+            ' "${PROJECT_JSON}" 2>/dev/null || true)"
+          fi
+          if [[ -z "${PREV_ID}" ]]; then
+            if npx --yes "wrangler@${WRANGLER_VERSION}" pages deployment list \
+              --project-name "${PAGES_PROJECT}" \
+              --environment production \
+              --json > "${LIST_JSON}" 2>/dev/null; then
+              PREV_ID="$(node -e '
+                const fs = require("node:fs");
+                const rows = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+                const arr = Array.isArray(rows) ? rows : (Array.isArray(rows?.result) ? rows.result : []);
+                const first = arr.find((r) => r && (r.Id || r.id));
+                const id = String(first?.Id || first?.id || "").trim();
+                if (/^[a-zA-Z0-9_-]{8,64}$/.test(id)) process.stdout.write(id);
+              ' "${LIST_JSON}" 2>/dev/null || true)"
+            fi
+          fi
+          if [[ -z "${PREV_ID}" || ! "${PREV_ID}" =~ ^[a-zA-Z0-9_-]{8,64}$ ]]; then
+            echo "::error::Could not resolve valid prior known-good Pages deployment ID before mutating production; failing closed." >&2
+            exit 1
+          fi
+          echo "prev_deployment_id=${PREV_ID}" >> "${GITHUB_OUTPUT}"
+          echo "Recorded previous known-good Pages deployment ID: ${PREV_ID}"
+
+      - name: Deploy production to Cloudflare Pages (Pages production branch main)
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          DEPLOY_LOG="${RUN_CACHE}/wrangler-deploy.log"
+          # Direct-upload Cloudflare Pages projects default their production branch to `main`.
+          npx --yes "wrangler@${WRANGLER_VERSION}" pages deploy "${SITE_DIST}" \
+            --project-name "${PAGES_PROJECT}" \
+            --branch main \
+            --commit-hash "${GIT_SHA}" \
+            --commit-dirty=true > "${DEPLOY_LOG}" 2>&1 || {
+              echo "::error::Cloudflare Pages production deploy failed." >&2
+              tail -n 20 "${DEPLOY_LOG}" >&2 || true
+              exit 1
+            }
+          DEPLOY_URL="$(node -e '
+            const fs = require("node:fs");
+            const raw = fs.readFileSync(process.argv[1], "utf8").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
+            const m = raw.match(/https:\/\/[a-zA-Z0-9.-]+\.pages\.dev/);
+            process.stdout.write(m ? m[0] : "");
+          ' "${DEPLOY_LOG}")"
+          echo "deploy_url=${DEPLOY_URL}" >> "${GITHUB_OUTPUT}"
+          echo "Production deploy complete (${DEPLOY_URL:-${PROD_URL}})."
+
+      - name: Adaptive post-deploy dwell (3m -> 20m), release manifest publish & Auto-Rollback-Halt
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          PREV_DEPLOYMENT_ID: ${{ steps.prev.outputs.prev_deployment_id }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.deploy_url }}
+          PROD_FAILURE_SCORE: ${{ vars.PROD_FAILURE_SCORE }}
+          RELEASE_MANIFEST_HOOK_URL: ${{ vars.RELEASE_MANIFEST_HOOK_URL }}
+          RELEASE_MANIFEST_HOOK_TOKEN: ${{ secrets.RELEASE_MANIFEST_HOOK_TOKEN }}
+          GIT_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          AUTH_CFG="${RUN_CACHE}/cf-rollback-auth.cfg"
+          HOOK_CFG="${RUN_CACHE}/release-hook-auth.cfg"
+          ROLLBACK_JSON="${RUN_CACHE}/cf-rollback.json"
+          DWELL_RESULT_JSON="${RUN_CACHE}/dwell-result.json"
+          MANIFEST_JSON="${RUN_CACHE}/verified-release.json"
+          MANIFEST_DEPLOY_LOG="${RUN_CACHE}/wrangler-manifest-deploy.log"
+          GH_AUTH_CFG="${RUN_CACHE}/gh-halt-issue-auth.cfg"
+          ISSUE_PAYLOAD="${RUN_CACHE}/gh-halt-issue-payload.json"
+          ISSUE_PAYLOAD_NOLABEL="${RUN_CACHE}/gh-halt-issue-payload-nolabel.json"
+          ISSUE_RESP="${RUN_CACHE}/gh-halt-issue-resp.json"
+          trap 'rm -f "${AUTH_CFG}" "${HOOK_CFG}" "${ROLLBACK_JSON}" "${GH_AUTH_CFG}" "${ISSUE_PAYLOAD}" "${ISSUE_PAYLOAD_NOLABEL}" "${ISSUE_RESP}"' EXIT
+
+          set +e
+          node --input-type=module -e '
+            import fs from "node:fs";
+
+            const base = process.env.PROD_URL;
+            const marker = process.env.HTML_MARKER || "<title>Hindsight is 2020</title>";
+            const outFile = process.argv[1];
+            const rawScore = Number.parseInt(String(process.env.PROD_FAILURE_SCORE ?? "0").trim(), 10);
+            const score = Number.isFinite(rawScore) && rawScore > 0 ? rawScore : 0;
+            const totalTicks = score === 0 ? 18 : score === 1 ? 36 : score === 2 ? 60 : score === 3 ? 90 : 120;
+            const tickIntervalMs = 10_000;
+            const attemptTimeoutMs = 4_000;
+            const retryBackoffMs = 2_000;
+            const maxConsecutiveFailed = 2;
+            const maxTotalBlips = 3;
+
+            let extraRoutes = [];
+            try {
+              const cfg = JSON.parse(fs.readFileSync("compat-routes.json", "utf8"));
+              extraRoutes = (cfg.routes || []).filter((r) => typeof r === "string" && r !== "/");
+            } catch {
+              extraRoutes = [];
+            }
+
+            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+            function isTlsError(err) {
+              const parts = [err?.name, err?.code, err?.message, err?.cause?.code, err?.cause?.message]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+              return /tls|ssl|cert|x509|handshake|hostname_mismatch|self_signed/.test(parts);
+            }
+
+            async function probeOnce(isFullMatrix) {
+              const routes = isFullMatrix ? ["/", ...extraRoutes] : ["/"];
+              for (const route of routes) {
+                const url = `${base}${route.startsWith("/") ? route : `/${route}`}`;
+                try {
+                  const res = await fetch(url, { signal: AbortSignal.timeout(attemptTimeoutMs), redirect: "follow", cache: "no-store" });
+                  const body = await res.text();
+                  if (res.status >= 500) {
+                    return { kind: "hard", stage: `${route === "/" ? "root" : `route:${route}`}:http_5xx`, reason: `server_error_http_${res.status}`, code: String(res.status), bytes: body.length };
+                  }
+                  if (res.status !== 200) {
+                    return { kind: "hard", stage: `${route === "/" ? "root" : `route:${route}`}:http_status`, reason: `unexpected_http_${res.status}`, code: String(res.status), bytes: body.length };
+                  }
+                  if (body.length < 200) {
+                    return { kind: "hard", stage: `${route === "/" ? "root" : `route:${route}`}:body_size`, reason: `body_too_small_${body.length}B`, code: "200", bytes: body.length };
+                  }
+                  if (route === "/" && !body.includes(marker)) {
+                    return { kind: "hard", stage: "root_html_marker", reason: "missing_expected_html_marker", code: "200", bytes: body.length };
+                  }
+                } catch (err) {
+                  if (isTlsError(err)) {
+                    return { kind: "hard", stage: "tls_error", reason: `tls_${String(err?.cause?.code || err?.code || "handshake_error")}`, code: "000", bytes: 0 };
+                  }
+                  return { kind: "transient", stage: "transport_blip", reason: String(err?.name === "TimeoutError" ? "timeout_4s" : (err?.cause?.code || err?.code || "network_error")), code: "000", bytes: 0 };
+                }
+              }
+              return { kind: "healthy", stage: "ok", reason: "ok", code: "200", bytes: 200 };
+            }
+
+            let totalBlips = 0;
+            let consecutiveFailed = 0;
+            let completedTicks = 0;
+            let tripped = false;
+            let tripReason = "";
+            let lastStage = "ok";
+            let lastReason = "ok";
+            let lastCode = "200";
+            let lastBytes = 0;
+
+            console.log(`Starting adaptive post-deploy dwell: score=${score}, ticks=${totalTicks} (${Math.round((totalTicks * 10) / 60)}m at 10s cadence, 4s timeout).`);
+
+            for (let tick = 1; tick <= totalTicks; tick++) {
+              const slotStart = Date.now();
+              const isFullMatrix = tick === 1 || tick % 6 === 0 || tick === totalTicks;
+              let res = await probeOnce(isFullMatrix);
+              lastStage = res.stage;
+              lastReason = res.reason;
+              lastCode = res.code;
+              lastBytes = res.bytes;
+
+              if (res.kind === "healthy") {
+                consecutiveFailed = 0;
+                completedTicks = tick;
+                if (isFullMatrix) {
+                  console.log(`[DWELL ${tick}/${totalTicks} full] PASS (blips=${totalBlips})`);
+                }
+              } else if (res.kind === "hard") {
+                tripped = true;
+                tripReason = `hard_regression:${res.reason}`;
+                completedTicks = tick;
+                console.error(`[DWELL ${tick}/${totalTicks}] HARD REGRESSION (${res.reason}); tripping rollback immediately.`);
+                break;
+              } else {
+                totalBlips += 1;
+                console.error(`[DWELL ${tick}/${totalTicks}] transient blip #${totalBlips} (${res.reason}); retrying once in slot...`);
+                if (totalBlips > maxTotalBlips) {
+                  tripped = true;
+                  tripReason = `blip_budget_exceeded:${totalBlips}`;
+                  completedTicks = tick;
+                  break;
+                }
+                await sleep(retryBackoffMs);
+                res = await probeOnce(isFullMatrix);
+                lastStage = res.stage;
+                lastReason = res.reason;
+                lastCode = res.code;
+                lastBytes = res.bytes;
+                if (res.kind === "healthy") {
+                  consecutiveFailed = 0;
+                  completedTicks = tick;
+                  console.log(`[DWELL ${tick}/${totalTicks}] recovered on in-slot retry (blips=${totalBlips}).`);
+                } else if (res.kind === "hard") {
+                  tripped = true;
+                  tripReason = `hard_regression:${res.reason}`;
+                  completedTicks = tick;
+                  console.error(`[DWELL ${tick}/${totalTicks}] HARD REGRESSION on retry (${res.reason}); tripping rollback.`);
+                  break;
+                } else {
+                  consecutiveFailed += 1;
+                  completedTicks = tick;
+                  console.error(`[DWELL ${tick}/${totalTicks}] tick failed after retry (consecutive=${consecutiveFailed}/${maxConsecutiveFailed}, blips=${totalBlips}).`);
+                  if (consecutiveFailed >= maxConsecutiveFailed) {
+                    tripped = true;
+                    tripReason = `consecutive_failed_ticks:${consecutiveFailed}`;
+                    break;
+                  }
+                }
+              }
+
+              if (tick < totalTicks) {
+                const remain = tickIntervalMs - (Date.now() - slotStart);
+                if (remain > 0) await sleep(remain);
+              }
+            }
+
+            const passed = !tripped && completedTicks === totalTicks;
+            fs.writeFileSync(outFile, JSON.stringify({
+              passed,
+              score,
+              total_ticks: totalTicks,
+              completed_ticks: completedTicks,
+              total_blips: totalBlips,
+              trip_reason: tripReason || null,
+              stage: lastStage,
+              reason: lastReason,
+              code: lastCode,
+              bytes: lastBytes,
+            }) + "\n", { mode: 0o600 });
+            process.exit(passed ? 0 : 1);
+          ' "${DWELL_RESULT_JSON}"
+          DWELL_RC=$?
+          set -e
+
+          DWELL_SUMMARY="$(node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            process.stdout.write(`score=${r.score} ticks=${r.completed_ticks}/${r.total_ticks} blips=${r.total_blips} stage=${r.stage} reason=${r.trip_reason || r.reason}`);
+          ' "${DWELL_RESULT_JSON}")"
+          PROBE_STAGE="$(node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(String(r.stage || "unknown"));' "${DWELL_RESULT_JSON}")"
+          PROBE_REASON="$(node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(String(r.trip_reason || r.reason || "unknown"));' "${DWELL_RESULT_JSON}")"
+          LAST_CODE="$(node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(String(r.code || "000"));' "${DWELL_RESULT_JSON}")"
+          LAST_BYTES="$(node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(String(r.bytes || 0));' "${DWELL_RESULT_JSON}")"
+
+          publish_hook_manifest() {
+            local manifest_file="$1"
+            if [[ -z "${RELEASE_MANIFEST_HOOK_URL:-}" ]]; then
+              return 0
+            fi
+            if [[ ! "${RELEASE_MANIFEST_HOOK_URL}" =~ ^https://[^@[:space:]]+$ ]]; then
+              echo "::warning::Skipping malformed or non-HTTPS RELEASE_MANIFEST_HOOK_URL." >&2
+              return 0
+            fi
+            local curl_args=(-sS --fail --connect-timeout 5 --max-time 15 -X POST -H "Content-Type: application/json" --data-binary "@${manifest_file}")
+            if [[ -n "${RELEASE_MANIFEST_HOOK_TOKEN:-}" ]]; then
+              (umask 077 && printf 'header = "Authorization: Bearer %s"\n' "${RELEASE_MANIFEST_HOOK_TOKEN}" > "${HOOK_CFG}")
+              curl_args+=(-K "${HOOK_CFG}")
+            fi
+            if ! curl "${curl_args[@]}" "${RELEASE_MANIFEST_HOOK_URL}" >/dev/null; then
+              echo "::warning::Optional RELEASE_MANIFEST_HOOK_URL POST did not succeed." >&2
+            fi
+          }
+
+          if [[ "${DWELL_RC}" -eq 0 ]]; then
+            RELEASE_ID="sha-${GIT_SHA:0:12}"
+            PUBLISHED_UTC="$(date -u +%s)"
+            export RELEASE_ID PUBLISHED_UTC
+            node --input-type=module -e '
+              import fs from "node:fs";
+              const manifest = {
+                schema_version: 1,
+                release_id: process.env.RELEASE_ID,
+                state: "verified",
+                published_utc: Number(process.env.PUBLISHED_UTC),
+                preserve_client_state: true,
+                public_notice: "A fresh update is ready — reload when you\x27re ready.",
+              };
+              const text = JSON.stringify(manifest, null, 2) + "\n";
+              if (manifest.schema_version !== 1 || manifest.state !== "verified" || manifest.preserve_client_state !== true) {
+                throw new Error("Invalid verified-release manifest fields");
+              }
+              fs.writeFileSync(process.argv[1], text, { mode: 0o644 });
+            ' "${MANIFEST_JSON}"
+            cp "${MANIFEST_JSON}" "${SITE_DIST}/verified-release.json"
+
+            npx --yes "wrangler@${WRANGLER_VERSION}" pages deploy "${SITE_DIST}" \
+              --project-name "${PAGES_PROJECT}" \
+              --branch main \
+              --commit-hash "${GIT_SHA}" \
+              --commit-dirty=true > "${MANIFEST_DEPLOY_LOG}" 2>&1 || {
+                echo "::error::Post-dwell verified-release.json Pages publish failed." >&2
+                tail -n 20 "${MANIFEST_DEPLOY_LOG}" >&2 || true
+                exit 1
+              }
+
+            node --input-type=module -e '
+              const url = `${process.env.PROD_URL}/verified-release.json`;
+              const expectedId = process.env.RELEASE_ID;
+              for (let attempt = 1; attempt <= 6; attempt++) {
+                try {
+                  const res = await fetch(url, { signal: AbortSignal.timeout(4000), cache: "no-store" });
+                  if (res.status === 200) {
+                    const data = await res.json();
+                    if (data?.schema_version === 1 && data?.state === "verified" && data?.release_id === expectedId && data?.preserve_client_state === true) {
+                      console.log(`Confirmed live /verified-release.json (${expectedId}, state=verified) on attempt ${attempt}/6.`);
+                      process.exit(0);
+                    }
+                  }
+                } catch {}
+                if (attempt < 6) await new Promise((r) => setTimeout(r, 5000));
+              }
+              console.error(`::error::Failed to confirm live ${url} for ${expectedId}.`);
+              process.exit(1);
+            '
+            publish_hook_manifest "${MANIFEST_JSON}"
+
+            echo "Adaptive post-deploy dwell PASSED on ${PROD_URL}/ (${DWELL_SUMMARY})."
+            {
+              echo "### Production Deployed & Verified (\`${PAGES_PROJECT}\` · \`master\` → Pages \`main\`)"
+              echo ""
+              echo "- **Commit:** \`${GIT_SHA:0:12}\`"
+              echo "- **Live URL:** ${PROD_URL}/"
+              echo "- **Prior Known-Good Deployment ID:** \`${PREV_DEPLOYMENT_ID}\`"
+              echo "- **Adaptive Dwell:** PASS (\`${DWELL_SUMMARY}\`)"
+              echo "- **Verified Release Manifest:** \`/verified-release.json\` published (\`release_id=${RELEASE_ID}\`, \`state=verified\`)"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+
+          echo "::error::Adaptive post-deploy dwell FAILED on ${PROD_URL}/ (${DWELL_SUMMARY}). Initiating deterministic Auto-Rollback-Halt." >&2
+
+          ROLLBACK_STATUS="skipped_invalid_previous_id"
+          ROLLBACK_CONFIRMED="skipped"
+          if [[ -n "${PREV_DEPLOYMENT_ID}" && "${PREV_DEPLOYMENT_ID}" =~ ^[a-zA-Z0-9_-]{8,64}$ ]]; then
+            (umask 077 && printf 'header = "Authorization: Bearer %s"\n' "${CLOUDFLARE_API_TOKEN}" > "${AUTH_CFG}")
+            if curl -sS --fail --connect-timeout 5 --max-time 20 -K "${AUTH_CFG}" \
+              -X POST \
+              -H "Content-Type: application/json" \
+              --data '{}' \
+              "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PAGES_PROJECT}/deployments/${PREV_DEPLOYMENT_ID}/rollback" \
+              -o "${ROLLBACK_JSON}"; then
+              RB_OK="$(node -e '
+                const fs = require("node:fs");
+                const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+                process.stdout.write(data?.success === true ? "true" : "false");
+              ' "${ROLLBACK_JSON}" || echo "false")"
+              if [[ "${RB_OK}" == "true" ]]; then
+                ROLLBACK_STATUS="succeeded"
+              else
+                ROLLBACK_STATUS="api_returned_false"
+              fi
+            else
+              ROLLBACK_STATUS="api_request_failed"
+            fi
+          fi
+
+          if [[ "${ROLLBACK_STATUS}" == "succeeded" ]]; then
+            if node --input-type=module -e '
+              const url = `${process.env.PROD_URL}/`;
+              const marker = process.env.HTML_MARKER || "<title>Hindsight is 2020</title>";
+              for (let attempt = 1; attempt <= 6; attempt++) {
+                try {
+                  const res = await fetch(url, { signal: AbortSignal.timeout(4000), redirect: "follow", cache: "no-store" });
+                  const body = await res.text();
+                  if (res.status === 200 && body.length >= 200 && body.includes(marker)) {
+                    console.log(`Rollback confirmation probe PASSED on attempt ${attempt}/6.`);
+                    process.exit(0);
+                  }
+                } catch {}
+                if (attempt < 6) await new Promise((r) => setTimeout(r, 5000));
+              }
+              process.exit(1);
+            '; then
+              ROLLBACK_CONFIRMED="passed"
+              RESTORED_ID="stable-${PREV_DEPLOYMENT_ID:0:12}"
+              PUBLISHED_UTC="$(date -u +%s)"
+              export RESTORED_ID PUBLISHED_UTC
+              node --input-type=module -e '
+                import fs from "node:fs";
+                const manifest = {
+                  schema_version: 1,
+                  release_id: process.env.RESTORED_ID,
+                  state: "rolled_back_to_safe",
+                  published_utc: Number(process.env.PUBLISHED_UTC),
+                  preserve_client_state: true,
+                  public_notice: "We noticed a hiccup with the latest update and already restored the stable version. Your work is saved — reload when you\x27re ready.",
+                };
+                fs.writeFileSync(process.argv[1], JSON.stringify(manifest, null, 2) + "\n", { mode: 0o644 });
+              ' "${MANIFEST_JSON}"
+              publish_hook_manifest "${MANIFEST_JSON}"
+            else
+              ROLLBACK_CONFIRMED="failed"
+            fi
+          fi
+
+          ISSUE_STATUS="skipped_missing_github_token"
+          if [[ -n "${GITHUB_TOKEN}" && -n "${GITHUB_REPOSITORY}" ]]; then
+            GH_API="${GITHUB_API_URL:-https://api.github.com}"
+            (umask 077 && printf 'header = "Authorization: Bearer %s"\n' "${GITHUB_TOKEN}" > "${GH_AUTH_CFG}")
+            export PROBE_STAGE
+            (
+              umask 077
+              node -e '
+                const fs = require("node:fs");
+                const sanitize = (val, rx, fallback) => {
+                  const s = String(val || "").trim();
+                  return rx.test(s) ? s : fallback;
+                };
+                const fields = {
+                  failed_sha: sanitize(process.env.GIT_SHA, /^[a-fA-F0-9]{7,64}$/, "unknown"),
+                  prior_deployment_id: sanitize(process.env.PREV_DEPLOYMENT_ID, /^[a-zA-Z0-9_-]{8,64}$/, "unknown"),
+                  run_id: sanitize(process.env.RUN_ID, /^[0-9]{1,32}$/, "unknown"),
+                  probe_stage: sanitize(process.env.PROBE_STAGE, /^[a-zA-Z0-9_./:-]{1,80}$/, "unknown"),
+                };
+                const body = [
+                  "Production auto-deploy for `000-hindsight-is-2020` has been automatically halted after an adaptive post-deploy dwell failure and Cloudflare Pages rollback.",
+                  "",
+                  "```json",
+                  JSON.stringify(fields, null, 2),
+                  "```",
+                  "",
+                  "Subsequent pushes to `master` will fail closed until this issue is closed after verifying live production health.",
+                ].join("\n");
+                fs.writeFileSync(process.argv[1], JSON.stringify({ title: "[MAIN_HALTED] 000-hindsight-is-2020", labels: ["main-halted"], body }), { flag: "wx", mode: 0o600 });
+                fs.writeFileSync(process.argv[2], JSON.stringify({ title: "[MAIN_HALTED] 000-hindsight-is-2020", body }), { flag: "wx", mode: 0o600 });
+              ' "${ISSUE_PAYLOAD}" "${ISSUE_PAYLOAD_NOLABEL}"
+            )
+
+            if curl -sS --fail --connect-timeout 5 --max-time 20 -K "${GH_AUTH_CFG}" \
+              -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -H "Content-Type: application/json" \
+              --data-binary "@${ISSUE_PAYLOAD}" \
+              "${GH_API}/repos/${GITHUB_REPOSITORY}/issues" \
+              -o "${ISSUE_RESP}" || curl -sS --fail --connect-timeout 5 --max-time 20 -K "${GH_AUTH_CFG}" \
+              -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -H "Content-Type: application/json" \
+              --data-binary "@${ISSUE_PAYLOAD_NOLABEL}" \
+              "${GH_API}/repos/${GITHUB_REPOSITORY}/issues" \
+              -o "${ISSUE_RESP}"; then
+              ISSUE_NUM="$(node -e '
+                const fs = require("node:fs");
+                const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+                if (Number.isInteger(data?.number)) process.stdout.write(String(data.number));
+              ' "${ISSUE_RESP}" 2>/dev/null || true)"
+              ISSUE_STATUS="opened_#${ISSUE_NUM:-unknown}"
+            else
+              ISSUE_STATUS="api_request_failed"
+            fi
+          fi
+
+          HALT_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          echo "::error::ESCALATION [MAIN_HALTED]: repo=${REPO_SLUG} sha=${GIT_SHA:0:12} run=${RUN_ID} stage=${PROBE_STAGE} prev_id=${PREV_DEPLOYMENT_ID} rollback=${ROLLBACK_STATUS} confirmed=${ROLLBACK_CONFIRMED} halt_issue=${ISSUE_STATUS} halted_utc=${HALT_UTC}" >&2
+          {
+            echo "### Production Auto-Rollback-Halt Triggered"
+            echo ""
+            echo "- **Repository / Project:** \`${REPO_SLUG}\` / \`${PAGES_PROJECT}\`"
+            echo "- **Failed Commit:** \`${GIT_SHA:0:12}\` (run \`${RUN_ID}\`)"
+            echo "- **Adaptive Dwell Failure:** \`${DWELL_SUMMARY}\` on ${PROD_URL}/ (HTTP ${LAST_CODE}, ${LAST_BYTES}B)"
+            echo "- **Rollback Target:** \`${PREV_DEPLOYMENT_ID}\` → **\`${ROLLBACK_STATUS}\`** (confirmation probe: \`${ROLLBACK_CONFIRMED}\`)"
+            echo "- **Rollback Manifest:** \`state=rolled_back_to_safe\` (\`preserve_client_state=true\`)"
+            echo "- **Halt Issue (\`[MAIN_HALTED] 000-hindsight-is-2020\`):** \`${ISSUE_STATUS}\`"
+            echo "- **Halted UTC:** \`${HALT_UTC}\`"
+            echo ""
+            echo "Production auto-CD is now **HALTED** while the \`[MAIN_HALTED] 000-hindsight-is-2020\` issue remains open. Investigate, verify ${PROD_URL}/ health, and close the halt issue only after recovery."
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit 1
+
+      - name: Clean up isolated per-run scratch
+        if: always()
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          RUN_ROOT="${RUNNER_TEMP}/${REPO_SLUG}/${RUN_ID}"
+          RUN_CACHE="${RUN_ROOT}/deploy-main"
+          if [[ -n "${RUN_ID}" && -d "${RUN_CACHE}" ]]; then
+            rm -rf "${RUN_CACHE}"
+            rmdir "${RUN_ROOT}" 2>/dev/null || true
+          fi
