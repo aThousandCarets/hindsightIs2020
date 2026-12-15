@@ -15,13 +15,21 @@
     return rows.join("\n");
   }
 
+  function toNonNegInt(val) {
+    return Number.isSafeInteger(val) && val >= 0 ? val : 0;
+  }
+
   function buildShareCard(state, meta = {}) {
     const mode = meta.mode === "practice" ? "Practice" : `Daily ${meta.dateKey || "UTC"}`;
     const gridLabel = `${state.size}×${state.size}`;
     const header = `Hindsight is 2020 · ${mode} · ${gridLabel}`;
-    const stats = `Moves: ${state.moves}/${state.par} · Best Streak: ${state.bestStreak} · Voids: ${state.voidHits}`;
+    const runBest = toNonNegInt(state.bestStreak);
+    const biggest = Math.max(runBest, toNonNegInt(meta.biggestStreak));
+    const stats = `Moves: ${state.moves}/${state.par} · Best Streak: ${runBest} · Voids: ${state.voidHits}`;
+    const recordTag = meta.isNewRecord && biggest > 0 ? " (New Record!)" : "";
+    const biggestLine = biggest > 0 ? `Biggest Streak: ${biggest}${recordTag}` : "";
     const strip = buildTrailStrip(state.history);
-    return [header, stats, strip, SITE_HOST].filter(Boolean).join("\n");
+    return [header, stats, biggestLine, strip, SITE_HOST].filter(Boolean).join("\n");
   }
 
   async function copyShareText(text, nav = global.navigator, doc = global.document) {

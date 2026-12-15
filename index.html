@@ -15,6 +15,7 @@
   <title>Hindsight is 2020</title>
   <link rel="stylesheet" href="./themes.css?v=1">
   <link rel="stylesheet" href="./styles.css?v=1">
+  <link rel="stylesheet" href="./share-copy.css?v=1">
   <link rel="stylesheet" href="./release-notice.css?v=1">
 </head>
 <body>
@@ -23,11 +24,11 @@
     <header class="hero">
       <div>
         <div id="puzzle-date" class="eyebrow">Daily UTC</div>
-        <h1>Hindsight is 2020</h1>
-        <p class="subtitle">Uncover the hidden path from bottom Start to top Finish.</p>
+        <h1 class="atomic" data-atomic>Hindsight&nbsp;is&nbsp;2020</h1>
+        <p class="subtitle">Uncover the hidden path from bottom Start to <span class="atomic" data-atomic>top&nbsp;Finish.</span></p>
       </div>
       <div class="hero-tools">
-        <button id="theme-btn" class="btn" type="button">Theme: Warm Basalt</button>
+        <button id="theme-btn" class="btn atomic" type="button" data-atomic>Theme: Warm Basalt</button>
         <button id="rules-btn" class="btn" type="button" aria-haspopup="dialog" aria-label="How to play">?</button>
       </div>
     </header>
@@ -43,14 +44,14 @@
           <button type="button" data-size="7" aria-pressed="false">7×7</button>
           <button type="button" data-size="9" aria-pressed="false">9×9</button>
         </div>
-        <button id="new-practice-btn" class="btn" type="button" hidden>New Maze</button>
+        <button id="new-practice-btn" class="btn atomic" type="button" data-atomic hidden>New Maze</button>
       </div>
 
       <div class="hud" aria-label="Puzzle statistics">
         <div class="stat"><strong id="stat-moves">0</strong><span>Moves</span></div>
         <div class="stat"><strong id="stat-par">0</strong><span>Par</span></div>
         <div class="stat"><strong id="stat-streak">0</strong><span>Streak</span></div>
-        <div class="stat"><strong id="stat-best">0</strong><span>Best</span></div>
+        <div class="stat" id="stat-biggest-card" data-record="false"><strong id="stat-best">0</strong><span>Biggest Streak</span></div>
       </div>
 
       <div id="maze-grid" class="maze-grid" role="grid" aria-label="Hindsight maze grid"></div>
@@ -58,20 +59,26 @@
       <p id="hud-status" class="status-bar" role="status" aria-live="polite" aria-atomic="true"></p>
 
       <div id="win-panel" class="win-panel" hidden>
-        <div class="win-copy">
-          <strong>Path complete!</strong>
-          <span id="win-summary"></span>
-          <span id="share-msg" class="share-msg" role="status" aria-live="polite"></span>
+        <div class="win-top">
+          <div class="win-copy">
+            <strong>Path complete!</strong>
+            <span id="win-summary"></span>
+            <span id="share-msg" class="share-msg" role="status" aria-live="polite"></span>
+          </div>
+          <button id="share-btn" class="btn btn-primary share-copy-btn atomic" type="button" data-copy-state="idle" data-atomic>Copy Share Card</button>
         </div>
-        <button id="share-btn" class="btn btn-primary" type="button">Share Summary</button>
+        <div id="share-fallback" class="share-fallback" hidden>
+          <label class="share-fallback-label" for="share-fallback-text">Spoiler-free summary (ready to copy)</label>
+          <textarea id="share-fallback-text" class="share-fallback-text" rows="5" readonly data-no-persist></textarea>
+        </div>
       </div>
 
-      <p class="kbd-hint">Tap or use Arrow keys / WASD + Enter or Space to step through the fog.</p>
+      <p class="kbd-hint">Tap or use Arrow keys / WASD + Enter or Space to step through <span class="atomic" data-atomic>the&nbsp;fog.</span></p>
     </section>
   </main>
 
   <footer class="foot">
-    <span>© 2026 aThousandCarets, LLC. All rights reserved.</span>
+    <span class="atomic" data-atomic>© 2026 aThousandCarets, LLC. All rights reserved.</span>
   </footer>
 
   <dialog id="rules-dialog" aria-labelledby="rules-title">
@@ -89,6 +96,8 @@
   <script src="./maze-gen.js?v=1"></script>
   <script src="./game-state.js?v=1"></script>
   <script src="./share-card.js?v=1"></script>
+  <script src="./streak-store.js?v=1"></script>
+  <script src="./share-copy.js?v=1"></script>
   <script src="./prefs-state.js?v=1"></script>
   <script src="./grid-render.js?v=1"></script>
   <script src="./app.js?v=1"></script>

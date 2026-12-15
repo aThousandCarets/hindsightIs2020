@@ -3,24 +3,24 @@
   "use strict";
 
   function initApp(doc = global.document, win = global) {
-    const { HindsightMaze: mazeApi, HindsightGame: gameApi, HindsightRender: renderApi, HindsightShare: shareApi, HindsightPrefs: prefsApi } = global;
+    const { HindsightMaze: mazeApi, HindsightGame: gameApi, HindsightRender: renderApi, HindsightShare: shareApi, HindsightPrefs: prefsApi, HindsightStreak: streakApi, HindsightShareCopy: shareCopyApi } = global;
     if (!doc || !mazeApi || !gameApi || !renderApi || !shareApi || !prefsApi) return null;
 
     const storage = prefsApi.safeStorage(win), el = id => doc.getElementById(id);
+    const streakStore = streakApi ? streakApi.createStreakStore(win) : null;
     const gridEl = el("maze-grid"), statusEl = el("hud-status"), winPanel = el("win-panel");
     const winSummary = el("win-summary"), shareMsg = el("share-msg"), newBtn = el("new-practice-btn");
-    const themeBtn = el("theme-btn"), dateEl = el("puzzle-date"), rulesDialog = el("rules-dialog");
+    const themeBtn = el("theme-btn"), dateEl = el("puzzle-date"), rulesDialog = el("rules-dialog"), biggestCard = el("stat-biggest-card");
     const stats = { moves: el("stat-moves"), par: el("stat-par"), streak: el("stat-streak"), best: el("stat-best") };
 
     let mode = "daily", size = 5, practiceNonce = 1, focusIndex = 0, dateKey = mazeApi.utcDateKey(), state = null;
+    let biggestStreak = streakStore ? streakStore.load() : 0, runHitNewRecord = false;
     let themeId = prefsApi.applyTheme(doc, prefsApi.loadTheme(storage), storage).id;
 
     const announce = msg => { if (statusEl) statusEl.textContent = msg; };
     const syncTheme = () => {
       const info = prefsApi.THEMES.find(t => t.id === themeId) || prefsApi.THEMES[0];
-      if (!themeBtn) return;
-      themeBtn.textContent = `Theme: ${info.label}`;
-      themeBtn.setAttribute("aria-label", `Theme ${info.label}, activate to switch`);
+      if (themeBtn) { themeBtn.textContent = `Theme: ${info.label}`; themeBtn.setAttribute("aria-label", `Theme ${info.label}, activate to switch`); }
     };
 
     const syncControls = () => {
@@ -30,27 +30,37 @@
       if (dateEl) dateEl.textContent = mode === "daily" ? `Daily UTC · ${dateKey}` : `Practice · Seed #${practiceNonce}`;
     };
 
-    const paint = (moveFocus) => {
+    const paint = moveFocus => {
       const cells = renderApi.renderGrid(gridEl, state, focusIndex, { gameApi, doc, onSelect, onMove });
       if (stats.moves) stats.moves.textContent = String(state.moves);
       if (stats.par) stats.par.textContent = String(state.par);
       if (stats.streak) stats.streak.textContent = String(state.streak);
-      if (stats.best) stats.best.textContent = String(state.bestStreak);
+      if (stats.best) stats.best.textContent = String(biggestStreak);
+      if (biggestCard) biggestCard.dataset.record = runHitNewRecord ? "true" : "false";
       if (winPanel) winPanel.hidden = !state.won;
       if (state.won && winSummary) {
         const tag = { under: "Under Par", on: "On Par", over: "Solved" }[gameApi.parRating(state)];
         const v = state.voidHits === 1 ? "void" : "voids";
-        winSummary.textContent = `${tag} in ${state.moves} moves (Par ${state.par}) · Best streak ${state.bestStreak} · ${state.voidHits} ${v}.`;
+        const rec = runHitNewRecord ? `New biggest streak ${biggestStreak}!` : `Best streak ${state.bestStreak} · Biggest ${biggestStreak}`;
+        winSummary.textContent = `${tag} in ${state.moves} moves (Par ${state.par}) · ${rec} · ${state.voidHits} ${v}.`;
       }
       if (moveFocus && cells[focusIndex]) cells[focusIndex].focus();
     };
+
+    const shareCardText = () => shareApi.buildShareCard(state, { mode, dateKey, biggestStreak, isNewRecord: runHitNewRecord });
+    const shareCopy = shareCopyApi && shareCopyApi.createShareCopyButton({
+      button: el("share-btn"), statusEl: shareMsg, fallbackBox: el("share-fallback"),
+      fallbackText: el("share-fallback-text"), getText: shareCardText, copyFn: shareApi.copyShareText, win, doc,
+    });
 
     const startPuzzle = () => {
       dateKey = mazeApi.utcDateKey();
       const seed = mode === "daily" ? mazeApi.dailySeed(dateKey, size) : mazeApi.practiceSeed(size, practiceNonce);
       state = gameApi.createGame(mazeApi.generateMaze(size, seed));
       focusIndex = state.startIndex;
-      if (shareMsg) shareMsg.textContent = "";
+      runHitNewRecord = false;
+      if (streakStore) biggestStreak = streakStore.load();
+      shareCopy ? shareCopy.reset() : (shareMsg && (shareMsg.textContent = ""));
       syncControls();
       paint(false);
       announce("Find the hidden path from the glowing Start tile at the bottom to the top edge.");
@@ -67,12 +77,15 @@
       }
       state = res.state;
       prefsApi.triggerHaptic(res.outcome, win);
+      const upd = res.outcome !== "void"
+        ? (streakStore ? streakStore.sync(state.bestStreak) : { biggestStreak: Math.max(biggestStreak, state.bestStreak), isNewRecord: state.bestStreak > biggestStreak })
+        : { biggestStreak, isNewRecord: false };
+      biggestStreak = upd.biggestStreak;
+      if (upd.isNewRecord) runHitNewRecord = true;
       if (res.outcome === "win") {
         prefsApi.recordWin(storage, `${mode}:${size}`, state.moves, state.bestStreak);
-        announce(`Finish reached in ${state.moves} moves! Best streak ${state.bestStreak}.`);
-      } else {
-        announce(res.outcome === "path" ? `Path uncovered. Streak ${state.streak}.` : "Void hit. Adjoining walls revealed in hindsight. Streak reset.");
-      }
+        announce(`Finish reached in ${state.moves} moves! ${runHitNewRecord ? `New biggest streak ${biggestStreak}!` : `Biggest streak ${biggestStreak}.`}`);
+      } else announce(res.outcome === "path" ? `Path uncovered. Streak ${state.streak}.${upd.isNewRecord ? ` New biggest streak: ${biggestStreak}!` : ""}` : "Void hit. Adjoining walls revealed in hindsight. Streak reset.");
       paint(false);
     }
 
@@ -80,16 +93,11 @@
     for (const b of doc.querySelectorAll("[data-size]")) b.addEventListener("click", () => { size = Number(b.dataset.size); startPuzzle(); });
     newBtn?.addEventListener("click", () => { practiceNonce += 1; startPuzzle(); });
     themeBtn?.addEventListener("click", () => { themeId = prefsApi.applyTheme(doc, prefsApi.nextThemeId(themeId), storage).id; syncTheme(); });
-    el("share-btn")?.addEventListener("click", async () => {
-      const card = shareApi.buildShareCard(state, { mode, dateKey });
-      const ok = await shareApi.copyShareText(card, win.navigator, doc);
-      if (shareMsg) shareMsg.textContent = ok ? "Summary copied to clipboard." : card;
-    });
     el("rules-btn")?.addEventListener("click", () => rulesDialog?.showModal?.());
     el("rules-close")?.addEventListener("click", () => rulesDialog?.close?.());
     syncTheme();
     startPuzzle();
-    return { getState: () => state, startPuzzle };
+    return { getState: () => state, getBiggestStreak: () => biggestStreak, startPuzzle };
   }
 
   global.HindsightApp = { initApp };
