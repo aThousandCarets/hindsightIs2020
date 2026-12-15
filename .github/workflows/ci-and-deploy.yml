@@ -43,7 +43,7 @@ concurrency:
 
 env:
   REPO_SLUG: 000-hindsight-is-2020
-  PAGES_PROJECT: hindsightis2020
+  PAGES_PROJECT: hindsight-is-2020
   PROD_URL: https://hindsightis2020.us
   HTML_MARKER: "<title>Hindsight is 2020</title>"
   WRANGLER_VERSION: "4.173.1"
