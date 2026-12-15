@@ -328,3 +328,49 @@ test("static zero-HTML-sink, public copyright footer, CNAME, and compat-routes i
     assert.equal(src.includes(hostPath), false, `Host path leak in ${rel}`);
   }
 });
+
+test(".well-known/security.txt and _headers pin RFC 9116 metadata, HSTS, and Pages cache rules", () => {
+  const secLines = readRepo(".well-known/security.txt").trim().split(/\r?\n/);
+  assert.ok(secLines.includes("Contact: mailto:security@athousandcarets.com"));
+  assert.ok(secLines.includes("Expires: 2027-12-01T00:00:00.000Z"));
+  assert.ok(secLines.includes("Preferred-Languages: en"));
+  assert.ok(secLines.includes("Canonical: https://hindsightis2020.us/.well-known/security.txt"));
+  const expiresLine = secLines.find(l => l.startsWith("Expires: ")) ?? "";
+  assert.ok(Date.parse(expiresLine.slice("Expires: ".length)) > Date.parse("2026-12-01T00:00:00.000Z"));
+
+  const blocks = new Map();
+  let cur = null;
+  for (const line of readRepo("_headers").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (!line.startsWith(" ")) {
+      cur = [];
+      blocks.set(trimmed, cur);
+    } else if (cur) {
+      cur.push(trimmed);
+    }
+  }
+
+  const root = blocks.get("/*") ?? [];
+  assert.ok(root.includes("Strict-Transport-Security: max-age=15552000; includeSubDomains"));
+  assert.equal(root.some(h => h.startsWith("Strict-Transport-Security:") && /\bpreload\b/i.test(h)), false);
+  assert.ok(root.includes("X-Content-Type-Options: nosniff"));
+  assert.ok(root.includes("Referrer-Policy: strict-origin-when-cross-origin"));
+  assert.ok(root.includes("X-Frame-Options: DENY"));
+  assert.ok(root.includes("Permissions-Policy: camera=(), microphone=(), geolocation=()"));
+  assert.ok(root.includes("Cache-Control: public, max-age=60, stale-while-revalidate=86400"));
+
+  for (const pattern of ["/favicon*", "/*.svg"]) {
+    const headers = blocks.get(pattern) ?? [];
+    assert.ok(headers.includes("! Cache-Control"), `${pattern} must detach inherited Cache-Control`);
+    assert.ok(headers.includes("Cache-Control: public, max-age=31536000, immutable"), `${pattern} must set immutable cache`);
+  }
+
+  const htmlHeaders = blocks.get("/*.html") ?? [];
+  assert.ok(htmlHeaders.includes("! Cache-Control"));
+  assert.ok(htmlHeaders.includes("Cache-Control: public, max-age=0, must-revalidate"));
+
+  const releaseHeaders = blocks.get("/verified-release.json") ?? [];
+  assert.ok(releaseHeaders.includes("! Cache-Control"));
+  assert.ok(releaseHeaders.includes("Cache-Control: no-store"));
+});
