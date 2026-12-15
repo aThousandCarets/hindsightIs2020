@@ -286,6 +286,35 @@ test("static zero-HTML-sink, public copyright footer, CNAME, and compat-routes i
 
   const html = readRepo("index.html");
   assert.ok(html.includes("© 2026 aThousandCarets, LLC. All rights reserved."));
+  const footMatch = html.match(/<footer class="foot">([\s\S]*?)<\/footer>/);
+  assert.ok(footMatch, 'Expected <footer class="foot">');
+  assert.match(
+    footMatch[1],
+    /·[\s\S]*<a\b(?=[^>]*\bclass="[^"]*\batomic\b[^"]*")(?=[^>]*\bdata-atomic\b)(?=[^>]*\bhref="https:\/\/athousandcarets\.com\/legal\/privacy")(?=[^>]*\btarget="_blank")(?=[^>]*\brel="noopener noreferrer")[^>]*>Privacy Notice<\/a>/
+  );
+  const styles = readRepo("styles.css");
+  assert.ok(styles.trimEnd().split(/\r?\n/).length <= 110, "styles.css must stay <= 110 lines");
+  assert.match(styles, /\.foot a\s*\{[^}]*color:\s*var\(--muted\);/);
+  const themes = readRepo("themes.css");
+  const themeBlocks = [...themes.matchAll(/html\[data-theme="([^"]+)"\]\s*\{([^}]+)\}/g)];
+  assert.equal(themeBlocks.length, 3);
+  const lum = hex => {
+    const n = Number.parseInt(hex.slice(1), 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  for (const [, name, body] of themeBlocks) {
+    const vars = Object.fromEntries([...body.matchAll(/(--[a-z-]+):\s*(#[0-9a-fA-F]{6});/g)].map(m => [m[1], m[2]]));
+    assert.ok(ratio(vars["--muted"], vars["--bg"]) >= 7.0, `${name} footer link --muted on --bg must meet WCAG AAA`);
+    assert.ok(ratio(vars["--accent"], vars["--bg"]) >= 7.0, `${name} footer hover --accent on --bg must meet WCAG AAA`);
+  }
   assert.ok(html.includes('role="grid"'));
   assert.ok(html.includes('aria-live="polite"'));
 
