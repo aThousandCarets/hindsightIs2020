@@ -57,6 +57,12 @@
 }
 .share-fallback-text:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
+@media (max-width: 440px) {
+  .share-copy-btn { width: 100%; }
+}
+@media (max-width: 260px) {
+  .share-copy-btn { min-width: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .share-copy-btn { transition: none; }
 }

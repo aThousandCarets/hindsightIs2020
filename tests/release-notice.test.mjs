@@ -286,6 +286,7 @@ test("HTML wiring and CSS a11y rules hold for release notice", () => {
   assert.match(html, /src="\.\/release-notice\.js\?v=1"/);
 
   const css = readRepo("release-notice.css");
+  assert.match(css, /\.release-notice__btn\s*\{[^}]*min-height:\s*40px;/);
   assert.ok(css.includes(":focus-visible"));
   assert.ok(css.includes("prefers-reduced-motion: reduce"));
 });

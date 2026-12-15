@@ -1,4 +1,4 @@
-/* Accessible themes (Warm Basalt, Black Label OLED AAA, Sunlit Linen — WCAG AA/AAA >= 5:1). */
+/* Accessible themes (Warm Basalt, Black Label OLED AAA, Sunlit Linen — WCAG AAA >= 7:1). */
 :root,
 html[data-theme="basalt"] {
   color-scheme: dark;
@@ -24,7 +24,7 @@ html[data-theme="basalt"] {
   --start-soft: #1a2d22;
   --start-ink: #86efac;
   --finish: #facc15;
-  --finish-ink: #854d0e;
+  --finish-ink: #5c3305;
   --focus: #f59e0b;
   --path-focus: #854d0e;
   --copied-bg: #86efac;

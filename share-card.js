@@ -20,15 +20,21 @@
   }
 
   function buildShareCard(state, meta = {}) {
-    const mode = meta.mode === "practice" ? "Practice" : `Daily ${meta.dateKey || "UTC"}`;
-    const gridLabel = `${state.size}×${state.size}`;
+    const s = state && typeof state === "object" ? state : {};
+    const m = meta && typeof meta === "object" ? meta : {};
+    const mode = m.mode === "practice" ? "Practice" : `Daily ${m.dateKey || "UTC"}`;
+    const size = toNonNegInt(s.size) || 5;
+    const gridLabel = `${size}×${size}`;
     const header = `Hindsight is 2020 · ${mode} · ${gridLabel}`;
-    const runBest = toNonNegInt(state.bestStreak);
-    const biggest = Math.max(runBest, toNonNegInt(meta.biggestStreak));
-    const stats = `Moves: ${state.moves}/${state.par} · Best Streak: ${runBest} · Voids: ${state.voidHits}`;
-    const recordTag = meta.isNewRecord && biggest > 0 ? " (New Record!)" : "";
+    const moves = toNonNegInt(s.moves);
+    const par = toNonNegInt(s.par);
+    const voidHits = toNonNegInt(s.voidHits);
+    const runBest = toNonNegInt(s.bestStreak);
+    const biggest = Math.max(runBest, toNonNegInt(m.biggestStreak));
+    const stats = `Moves: ${moves}/${par} · Best Streak: ${runBest} · Voids: ${voidHits}`;
+    const recordTag = m.isNewRecord && biggest > 0 ? " (New Record!)" : "";
     const biggestLine = biggest > 0 ? `Biggest Streak: ${biggest}${recordTag}` : "";
-    const strip = buildTrailStrip(state.history);
+    const strip = buildTrailStrip(s.history);
     return [header, stats, biggestLine, strip, SITE_HOST].filter(Boolean).join("\n");
   }
 

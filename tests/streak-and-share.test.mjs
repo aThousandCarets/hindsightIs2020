@@ -231,6 +231,191 @@ test("Wordle-style ShareCopyButton handles copied state, calm timer reset, fallb
   assert.equal(statusEl.textContent, "");
 });
 
+test("ShareCopyButton cancels stale async completions on reset() and rapid re-trigger", async () => {
+  const deferred = () => {
+    let resolve, reject;
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+    return { promise, resolve, reject };
+  };
+
+  const button = makeDomNode("button", "share-btn");
+  const statusEl = makeDomNode("span", "share-msg");
+  const fallbackBox = makeDomNode("div", "share-fallback");
+  fallbackBox.hidden = true;
+  const fallbackText = makeDomNode("textarea", "share-fallback-text");
+
+  const timers = new Map();
+  let nextId = 1;
+  const fakeWin = {
+    navigator: {},
+    setTimeout: (fn, ms) => { const id = nextId++; timers.set(id, { fn, ms }); return id; },
+    clearTimeout: () => {},
+  };
+
+  const queue = [];
+  const ctl = shareCopyApi.createShareCopyButton({
+    button,
+    statusEl,
+    fallbackBox,
+    fallbackText,
+    getText: () => "Hindsight is 2020 · Daily 2026-12-15 · 5×5\nMoves: 7/7\n🟩\nhindsightis2020.us",
+    copyFn: () => {
+      const d = deferred();
+      queue.push(d);
+      return d.promise;
+    },
+    win: fakeWin,
+    doc: null,
+    resetMs: 2400,
+  });
+
+  // 1) reset() before pending resolve(true) keeps state idle
+  const pendingOk = ctl.trigger();
+  ctl.reset();
+  queue[0].resolve(true);
+  const res0 = await pendingOk;
+  assert.equal(res0.stale, true);
+  assert.equal(res0.ok, false);
+  assert.equal(ctl.getCopyState(), "idle");
+  assert.equal(button.getAttribute("data-copy-state"), "idle");
+  assert.equal(button.textContent, "Copy Share Card");
+  assert.equal(statusEl.textContent, "");
+  assert.equal(fallbackBox.hidden, true);
+  assert.equal(timers.size, 0);
+
+  // 2) reset() before pending reject keeps fallback hidden
+  const pendingReject = ctl.trigger();
+  ctl.reset();
+  queue[1].reject(new Error("clipboard blocked"));
+  const res1 = await pendingReject;
+  assert.equal(res1.stale, true);
+  assert.equal(ctl.getCopyState(), "idle");
+  assert.equal(fallbackBox.hidden, true);
+  assert.equal(statusEl.textContent, "");
+
+  // 3) Rapid re-trigger: slow failure must not overwrite fast success
+  const slowFail = ctl.trigger();
+  const fastWin = ctl.trigger();
+  queue[3].resolve(true);
+  const winRes = await fastWin;
+  assert.equal(winRes.ok, true);
+  assert.equal(ctl.getCopyState(), "copied");
+
+  queue[2].reject(new Error("stale failure"));
+  const staleFailRes = await slowFail;
+  assert.equal(staleFailRes.stale, true);
+  assert.equal(ctl.getCopyState(), "copied");
+  assert.equal(button.getAttribute("data-copy-state"), "copied");
+  assert.equal(button.textContent, "✓ Copied!");
+  assert.equal(fallbackBox.hidden, true);
+  assert.ok(statusEl.textContent.includes("copied"));
+
+  // 4) Stale timer callback + rapid re-trigger reverse: slow success must not overwrite newer fallback
+  const timerId1 = [...timers.keys()][0];
+  const pSlowOk = ctl.trigger();
+  const pFastFail = ctl.trigger();
+  timers.get(timerId1).fn();
+  assert.equal(ctl.getCopyState(), "copied");
+
+  queue[5].resolve(false);
+  const fastFailRes = await pFastFail;
+  assert.equal(fastFailRes.ok, false);
+  assert.equal(ctl.getCopyState(), "fallback");
+  assert.equal(fallbackBox.hidden, false);
+
+  const timerCountBefore = timers.size;
+  queue[4].resolve(true);
+  const slowOkRes = await pSlowOk;
+  assert.equal(slowOkRes.stale, true);
+  assert.equal(ctl.getCopyState(), "fallback");
+  assert.equal(fallbackBox.hidden, false);
+  assert.equal(timers.size, timerCountBefore);
+});
+
+test("fallbackText.rows scales 5..10 for 9x9 multi-row share cards and buildShareCard sanitizes malformed inputs", async () => {
+  const maze9 = mazeApi.generateMaze(9, "daily:2026-12-15:9");
+  let state9 = gameApi.createGame(maze9);
+  for (let i = 0; i < maze9.path.length; i += 1) {
+    if (i > 0 && i < maze9.path.length - 1) {
+      const adjVoid = mazeApi.orthoNeighbors(9, maze9.path[i - 1]).find(nb => !state9.pathSet.has(nb) && gameApi.canReveal(state9, nb));
+      if (adjVoid !== undefined) state9 = gameApi.revealCell(state9, adjVoid).state;
+    }
+    state9 = gameApi.revealCell(state9, maze9.path[i]).state;
+  }
+  const card9 = shareApi.buildShareCard(state9, { mode: "daily", dateKey: "2026-12-15", biggestStreak: 25, isNewRecord: true });
+  const lines9 = card9.split("\n").length;
+  assert.ok(lines9 >= 6 && lines9 <= 10, `Expected 9x9 card to have 6..10 lines, got ${lines9}`);
+
+  let activeCard = "short\ncard\nonly";
+  const fallbackBox = makeDomNode("div", "share-fallback");
+  fallbackBox.hidden = true;
+  const fallbackText = makeDomNode("textarea", "share-fallback-text");
+  const ctl = shareCopyApi.createShareCopyButton({
+    button: makeDomNode("button", "share-btn"),
+    statusEl: makeDomNode("span", "share-msg"),
+    fallbackBox,
+    fallbackText,
+    getText: () => activeCard,
+    copyFn: async () => false,
+    win: { navigator: {} },
+    doc: null,
+  });
+
+  await ctl.trigger();
+  assert.equal(fallbackText.rows, 5);
+
+  activeCard = card9;
+  await ctl.trigger();
+  assert.equal(fallbackText.rows, lines9);
+
+  activeCard = Array.from({ length: 14 }, (_, i) => `row-${i}`).join("\n");
+  await ctl.trigger();
+  assert.equal(fallbackText.rows, 10);
+
+  // Read-only rows property is guarded without throwing
+  const roText = { value: "" };
+  Object.defineProperty(roText, "rows", { get: () => 5 });
+  const roCtl = shareCopyApi.createShareCopyButton({
+    fallbackBox: makeDomNode("div"),
+    fallbackText: roText,
+    getText: () => card9,
+    copyFn: async () => false,
+    win: { navigator: {} },
+    doc: null,
+  });
+  const roRes = await roCtl.trigger();
+  assert.equal(roRes.ok, false);
+  assert.equal(roText.value, card9);
+
+  // Malformed numeric fields sanitize cleanly without NaN, negatives, or seed/path leaks
+  const malformed = shareApi.buildShareCard(
+    {
+      size: -3,
+      moves: Number.NaN,
+      par: -10,
+      voidHits: 1.5,
+      bestStreak: -2,
+      history: ["path", "win"],
+      seed: "secret:seed:9",
+      path: [20, 21, 16],
+    },
+    { mode: "daily", dateKey: "2026-12-15", biggestStreak: -7 },
+  );
+  assert.ok(malformed.includes("5×5"));
+  assert.ok(malformed.includes("Moves: 0/0 · Best Streak: 0 · Voids: 0"));
+  assert.equal(malformed.includes("NaN"), false);
+  assert.equal(malformed.includes("secret:seed:9"), false);
+  assert.equal(malformed.includes("[20,21,16]"), false);
+
+  const zeroSizeCard = shareApi.buildShareCard({ size: 0, moves: Infinity, par: "7", voidHits: -1 }, { mode: "practice" });
+  assert.ok(zeroSizeCard.includes("Practice · 5×5"));
+  assert.ok(zeroSizeCard.includes("Moves: 0/0 · Best Streak: 0 · Voids: 0"));
+
+  const nullCard = shareApi.buildShareCard(null, null);
+  assert.ok(nullCard.includes("Daily UTC · 5×5"));
+  assert.ok(nullCard.includes("Moves: 0/0 · Best Streak: 0 · Voids: 0"));
+});
+
 test("spoiler-free share card includes Biggest Streak without leaking maze seed or path indices", () => {
   const maze = mazeApi.generateMaze(5, "daily:2026-12-15:5");
   let state = gameApi.createGame(maze);
@@ -320,7 +505,13 @@ test("WCAG AAA contrast (>= 7.0:1) holds across all three themes and HTML wiring
       ["--ink", "--bg"],
       ["--ink", "--card"],
       ["--ink", "--start-soft"],
+      ["--ink", "--hover"],
       ["--muted", "--bg"],
+      ["--muted", "--card"],
+      ["--fog-ink", "--fog-bg"],
+      ["--void-ink", "--void-bg"],
+      ["--path-ink", "--path-bg"],
+      ["--finish-ink", "--path-bg"],
       ["--accent-ink", "--accent"],
       ["--start-ink", "--start-soft"],
       ["--copied-ink", "--copied-bg"],
@@ -343,8 +534,14 @@ test("WCAG AAA contrast (>= 7.0:1) holds across all three themes and HTML wiring
   assert.ok(html.includes('data-atomic'));
 
   const styles = readRepo("styles.css");
+  assert.match(styles, /\.btn,\s*\.seg button\s*\{[^}]*min-height:\s*40px;/);
   assert.match(styles, /h1,\s*h2,\s*h3,\s*h4\s*\{\s*text-wrap:\s*balance;\s*\}/);
   assert.match(styles, /p,\s*li\s*\{\s*text-wrap:\s*pretty;\s*\}/);
   assert.match(styles, /\.atomic,\s*\[data-atomic\]\s*\{\s*white-space:\s*nowrap;\s*\}/);
+  assert.match(styles, /@media\s*\(max-width:\s*359px\)\s*\{\s*\.foot\s+\.atomic,\s*h1\.atomic\s*\{\s*white-space:\s*normal;\s*overflow-wrap:\s*break-word;\s*\}\s*\}/);
   assert.match(styles, /@media\s*\(max-width:\s*260px\)\s*\{[^}]*\.atomic,\s*\[data-atomic\]\s*\{[^}]*white-space:\s*normal;[^}]*overflow-wrap:\s*anywhere;/);
+
+  const shareCopyCss = readRepo("share-copy.css");
+  assert.match(shareCopyCss, /@media\s*\(max-width:\s*440px\)\s*\{[^}]*\.share-copy-btn\s*\{[^}]*width:\s*100%;/);
+  assert.match(shareCopyCss, /@media\s*\(max-width:\s*260px\)\s*\{[^}]*\.share-copy-btn\s*\{[^}]*min-width:\s*0;/);
 });

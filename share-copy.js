@@ -30,6 +30,7 @@
 
     let copyState = "idle";
     let timerId = null;
+    let opSeq = 0;
 
     const clearTimer = () => {
       if (timerId === null) return;
@@ -51,6 +52,7 @@
     };
 
     const reset = () => {
+      opSeq += 1;
       clearTimer();
       setButtonState("idle");
       hideFallback();
@@ -62,6 +64,8 @@
       if (statusEl) statusEl.textContent = messages.fallback;
       if (fallbackBox) fallbackBox.hidden = false;
       if (fallbackText) {
+        const rows = Math.min(10, Math.max(5, String(text ?? "").split("\n").length));
+        try { fallbackText.rows = rows; } catch { /* ignore read-only rows */ }
         fallbackText.value = text;
         fallbackText.focus?.();
         fallbackText.select?.();
@@ -69,10 +73,12 @@
     };
 
     async function trigger() {
+      const seq = ++opSeq;
       clearTimer();
       const text = String(getText() || "");
       let ok = false;
       try { ok = Boolean(await copyFn(text, win && win.navigator, doc)); } catch { ok = false; }
+      if (seq !== opSeq) return { ok: false, state: copyState, text, stale: true };
       if (ok) {
         hideFallback();
         setButtonState("copied");
@@ -80,7 +86,7 @@
         if (resetMs > 0 && typeof win.setTimeout === "function") {
           timerId = win.setTimeout(() => {
             timerId = null;
-            setButtonState("idle");
+            if (seq === opSeq) setButtonState("idle");
           }, resetMs);
         }
         return { ok: true, state: "copied", text };
