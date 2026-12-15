@@ -71,7 +71,8 @@ test("adjacency enforcement, wall-hindsight visibility, streak/best-streak, and 
   const maze = mazeApi.generateMaze(5, "gameplay:deterministic:1");
   let state = gameApi.createGame(maze);
 
-  // Move 1: only startIndex is allowed
+  // Move 1: null state guarded and only startIndex is allowed
+  assert.equal(gameApi.canReveal(null, 0), false);
   const nonStart = maze.startIndex === 0 ? 1 : 0;
   assert.equal(gameApi.canReveal(state, nonStart), false);
   assert.equal(gameApi.revealCell(state, nonStart).outcome, "blocked");
@@ -207,7 +208,8 @@ test("keyboard navigation, accessible grid renderer without HTML sinks, themes, 
   assert.equal(cells[maze.startIndex].getAttribute("aria-disabled"), "false");
   assert.equal(cells[maze.startIndex].firstChild.textContent, "▲");
 
-  // Theme cycling & reduced-motion haptic guard
+  // Theme cycling, array-guarded stats load, & reduced-motion haptic guard
+  assert.deepEqual(prefsApi.loadBestStats({ getItem: () => "[]" }), {});
   assert.equal(prefsApi.nextThemeId("basalt"), "oled");
   assert.equal(prefsApi.nextThemeId("oled"), "linen");
   assert.equal(prefsApi.nextThemeId("linen"), "basalt");
@@ -276,7 +278,7 @@ test("end-to-end app controller boots, solves maze, switches modes/sizes/themes 
   assert.equal(doc.documentElement.dataset.theme, "oled");
 });
 
-test("static zero-HTML-sink, Ring-3 public footer, CNAME, and compat-routes invariants hold", () => {
+test("static zero-HTML-sink, public copyright footer, CNAME, and compat-routes invariants hold", () => {
   assert.equal(readRepo("CNAME").trim(), "hindsightis2020.us");
   const compat = JSON.parse(readRepo("compat-routes.json"));
   assert.deepEqual(compat.routes, ["/"]);

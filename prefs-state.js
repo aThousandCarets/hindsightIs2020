@@ -40,7 +40,8 @@
     try {
       const raw = storage && storage.getItem(STATS_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" ? parsed : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+      return parsed;
     } catch { return {}; }
   }
 

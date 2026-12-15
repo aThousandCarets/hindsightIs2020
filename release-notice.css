@@ -37,6 +37,7 @@ html[data-theme="oled"] .release-notice {
   border-color: var(--reach);
   box-shadow: none;
 }
+html[data-theme="oled"] .release-notice--rollback { border-color: var(--focus); }
 
 @media (prefers-reduced-motion: reduce) {
   .release-notice { transition: none; }

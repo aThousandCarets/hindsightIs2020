@@ -44,8 +44,7 @@
   }
 
   function canReveal(state, index) {
-    const total = state.size * state.size;
-    if (!state || state.won || index < 0 || index >= total || state.revealed[index]) return false;
+    if (!state || state.won || index < 0 || index >= state.size * state.size || state.revealed[index]) return false;
     if (!state.revealed[state.startIndex]) return index === state.startIndex;
     return hasRevealedPathNeighbor(state, index);
   }

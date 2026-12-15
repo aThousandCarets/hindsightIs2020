@@ -26,6 +26,7 @@ html[data-theme="basalt"] {
   --finish: #facc15;
   --finish-ink: #854d0e;
   --focus: #f59e0b;
+  --path-focus: #854d0e;
 }
 
 html[data-theme="oled"] {
@@ -54,6 +55,7 @@ html[data-theme="oled"] {
   --finish: #fde047;
   --finish-ink: #fde047;
   --focus: #fbbf24;
+  --path-focus: #fbbf24;
 }
 
 html[data-theme="linen"] {
@@ -82,4 +84,5 @@ html[data-theme="linen"] {
   --finish: #b45309;
   --finish-ink: #7c2d12;
   --focus: #9a3412;
+  --path-focus: #9a3412;
 }
