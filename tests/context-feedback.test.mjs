@@ -151,7 +151,7 @@ test("context-feedback-redact: gate, fail-closed secret block, inline PII scrub 
   );
   assert.ok(note.markdown.includes("### Page Feedback (/)"));
   assert.ok(note.markdown.includes("Local-Only · Zero Tracking"));
-  assert.ok(note.mailtoHref.startsWith("mailto:hello@athousandcarets.com?subject="));
+  assert.ok(note.mailtoHref.startsWith("mailto:inquiries@athousandcarets.com?subject="));
 });
 
 test("context-feedback: right-click popover, Shift/editable bypass, trigger button, copy & Escape/outside close", () => {
@@ -183,7 +183,7 @@ test("context-feedback: right-click popover, Shift/editable bypass, trigger butt
   ctl.noteInput.dispatch("input");
   assert.equal(ctl.copyBtn.dataset.payload.includes("bob@test.com"), false);
   assert.ok(ctl.copyBtn.dataset.payload.includes("[redacted]"));
-  assert.ok(ctl.emailLink.href.startsWith("mailto:hello@athousandcarets.com?subject="));
+  assert.ok(ctl.emailLink.href.startsWith("mailto:inquiries@athousandcarets.com?subject="));
 
   ctl.copyBtn.dispatch("click");
   assert.equal(copied.length, 1);

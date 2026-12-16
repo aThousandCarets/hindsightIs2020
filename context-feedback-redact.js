@@ -2,7 +2,7 @@
 (function (global) {
   "use strict";
 
-  const CONTACT_EMAIL = "hello@athousandcarets.com";
+  const CONTACT_EMAIL = "inquiries@athousandcarets.com";
   const PEM_GUARD = new RegExp("-{5}BEGIN [A-Z0-9 ]*PRIVATE" + " " + "KEY-{5}", "i");
   const HOST_PATH_RE = new RegExp("(?:" + ["Users", "home", "var", "etc", "private"].map(s => "\\/" + s + "\\/").join("|") + ")[^\\s\"'<>]+", "g");
 
