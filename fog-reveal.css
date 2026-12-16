@@ -1,0 +1,68 @@
+/* Post-win hindsight reveal styles, AAA theme bindings, and reduced-motion/forced-colors rules. */
+.win-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.win-actions .btn {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.maze-cell.is-hindsight-path {
+  background: var(--hindsight-bg);
+  color: var(--hindsight-ink);
+  border-radius: 2px;
+}
+
+.maze-cell.is-hindsight-path::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1.5px dashed var(--hindsight-edge);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.maze-cell.is-hindsight-solid {
+  background: var(--hindsight-solid);
+  border-width: 1px;
+  border-color: var(--rule);
+}
+
+@keyframes hindsight-lift {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .maze-cell.is-hindsight-path,
+  .maze-cell.is-hindsight-solid {
+    animation: hindsight-lift 180ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maze-cell.is-hindsight-path,
+  .maze-cell.is-hindsight-solid,
+  .maze-cell {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .maze-cell.is-hindsight-path {
+    background: Canvas;
+    color: CanvasText;
+  }
+  .maze-cell.is-hindsight-path::after {
+    border: 1px dashed GrayText;
+  }
+  .maze-cell.is-hindsight-solid {
+    background: Canvas;
+    border-color: GrayText;
+  }
+}

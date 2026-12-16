@@ -29,6 +29,10 @@ html[data-theme="basalt"] {
   --path-focus: #854d0e;
   --copied-bg: #86efac;
   --copied-ink: #052e16;
+  --hindsight-bg: #26221f;
+  --hindsight-ink: #e8dcc8;
+  --hindsight-edge: #d87c4a;
+  --hindsight-solid: #181614;
 }
 
 html[data-theme="oled"] {
@@ -60,6 +64,10 @@ html[data-theme="oled"] {
   --path-focus: #fbbf24;
   --copied-bg: #4ade80;
   --copied-ink: #000000;
+  --hindsight-bg: #12192e;
+  --hindsight-ink: #f5f5f7;
+  --hindsight-edge: #fde047;
+  --hindsight-solid: #050507;
 }
 
 html[data-theme="linen"] {
@@ -91,4 +99,8 @@ html[data-theme="linen"] {
   --path-focus: #9a3412;
   --copied-bg: #0f534d;
   --copied-ink: #fffdf8;
+  --hindsight-bg: #eae5d3;
+  --hindsight-ink: #17231e;
+  --hindsight-edge: #1f4d3d;
+  --hindsight-solid: #d5cfc0;
 }

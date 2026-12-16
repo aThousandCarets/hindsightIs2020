@@ -3,10 +3,8 @@
   "use strict";
 
   const KEY_DELTA = {
-    ArrowUp: [-1, 0], w: [-1, 0], W: [-1, 0],
-    ArrowDown: [1, 0], s: [1, 0], S: [1, 0],
-    ArrowLeft: [0, -1], a: [0, -1], A: [0, -1],
-    ArrowRight: [0, 1], d: [0, 1], D: [0, 1],
+    ArrowUp: [-1, 0], w: [-1, 0], W: [-1, 0], ArrowDown: [1, 0], s: [1, 0], S: [1, 0],
+    ArrowLeft: [0, -1], a: [0, -1], A: [0, -1], ArrowRight: [0, 1], d: [0, 1], D: [0, 1],
   };
 
   function nextGridIndex(size, current, key) {
@@ -18,16 +16,18 @@
     return (r < 0 || r >= size || c < 0 || c >= size) ? current : r * size + c;
   }
 
-  function cellGlyphAndLabel(state, idx, reachable, mask) {
+  function cellGlyphAndLabel(state, idx, reachable, mask, hPath, hSolid) {
     const pos = `Row ${Math.floor(idx / state.size) + 1}, Column ${(idx % state.size) + 1}`;
+    const walls = ["top", "right", "bottom", "left"].filter(d => mask[d] === "wall");
+    const wallNote = walls.length ? `, walls: ${walls.join(" ")}` : "";
+    if (hPath) return { glyph: "∘", label: `${pos}: Hidden path, uncovered in hindsight${wallNote}` };
+    if (hSolid) return { glyph: "", label: `${pos}: Unvisited terrain, uncovered in hindsight` };
     if (!state.revealed[idx]) {
       return idx === state.startIndex
         ? { glyph: "▲", label: `${pos}: Start cell, activate to begin` }
         : { glyph: reachable ? "•" : "", label: `${pos}: Fog${reachable ? ", reachable" : ""}` };
     }
     if (!state.pathSet.has(idx)) return { glyph: "×", label: `${pos}: Void` };
-    const walls = ["top", "right", "bottom", "left"].filter(d => mask[d] === "wall");
-    const wallNote = walls.length ? `, walls: ${walls.join(" ")}` : "";
     if (idx === state.finishIndex) return { glyph: "★", label: `${pos}: Finish reached${wallNote}` };
     if (idx === state.startIndex) return { glyph: "▲", label: `${pos}: Start path${wallNote}` };
     return { glyph: "·", label: `${pos}: Path${wallNote}` };
@@ -65,8 +65,9 @@
   }
 
   function renderGrid(gridEl, state, focusIndex, opts = {}) {
-    const gameApi = opts.gameApi || global.HindsightGame;
+    const gameApi = opts.gameApi || global.HindsightGame, fogApi = opts.fogApi || global.HindsightFogReveal;
     const doc = opts.doc || gridEl.ownerDocument || global.document;
+    const limit = typeof opts.hindsightRowLimit === "number" ? opts.hindsightRowLimit : -1;
     let cells = gridEl._cells;
     if (!cells || Number(gridEl.dataset.size) !== state.size) {
       cells = buildGridNodes(doc, gridEl, state.size, opts.onSelect || (() => {}), opts.onMove || (() => {}));
@@ -74,10 +75,12 @@
     }
     for (let idx = 0; idx < cells.length; idx += 1) {
       const btn = cells[idx], revealed = state.revealed[idx];
+      const uncovered = !revealed && limit >= 0 && Math.floor(idx / state.size) < limit;
+      const isHPath = uncovered && state.pathSet.has(idx), isHSolid = uncovered && !isHPath;
       const isPath = revealed && state.pathSet.has(idx), reachable = gameApi.canReveal(state, idx);
-      const mask = gameApi.cellWallMask(state, idx);
-      const { glyph, label } = cellGlyphAndLabel(state, idx, reachable, mask);
-      const cls = ["maze-cell", !revealed ? "is-fog" : (isPath ? "is-path" : "is-void")];
+      const mask = isHPath && fogApi ? fogApi.hindsightWallMask(state, idx) : gameApi.cellWallMask(state, idx);
+      const { glyph, label } = cellGlyphAndLabel(state, idx, reachable, mask, isHPath, isHSolid);
+      const cls = ["maze-cell", isHPath ? "is-hindsight-path" : isHSolid ? "is-hindsight-solid" : !revealed ? "is-fog" : (isPath ? "is-path" : "is-void")];
       if (reachable) cls.push("is-reachable");
       if (idx === state.startIndex) cls.push(revealed ? "is-start" : "is-start-beacon");
       if (isPath && idx === state.finishIndex) cls.push("is-finish");

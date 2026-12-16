@@ -21,6 +21,7 @@
       turns: maze.turns,
       par: maze.par,
       revealed: Array(total).fill(false),
+      revealOrder: [],
       history: [],
       moves: 0,
       streak: 0,
@@ -61,6 +62,7 @@
     const nextState = {
       ...state,
       revealed,
+      revealOrder: (state.revealOrder || []).concat(index),
       history: state.history.concat(outcome),
       moves: state.moves + 1,
       streak,
