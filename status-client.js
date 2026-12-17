@@ -7,10 +7,17 @@
   };
   const getSchema = () => global.HSStatusSchema || (typeof require === "function" ? require("./status-schema.js") : null);
 
-  async function fetchJson(url, parse, signal, isJsonResponse) {
+  async function fetchJson(url, parse, signal, S) {
     try {
       const res = await fetch(url, { cache: "no-store", signal, headers: { Accept: "application/json" } });
-      return res.ok && isJsonResponse(res) ? parse(await res.json()) : null;
+      if (!res.ok || !S.isJsonResponse(res)) return null;
+      const cl = Number(res.headers && res.headers.get ? res.headers.get("content-length") || 0 : 0);
+      if (Number.isFinite(cl) && cl > S.MAX_EDGE_BYTES) return null;
+      if (typeof res.text === "function") {
+        const txt = await res.text();
+        return txt.length <= S.MAX_EDGE_BYTES ? parse(JSON.parse(txt)) : null;
+      }
+      return parse(await res.json());
     } catch { return null; }
   }
 
@@ -32,16 +39,13 @@
   function wireThemeBtn(doc, win) {
     const P = global.HindsightPrefs, btn = doc.getElementById("theme-btn"), live = doc.getElementById("theme-status");
     if (!P || !btn) return () => {};
-    const storage = P.safeStorage(win);
-    let current = P.loadTheme(storage);
+    const storage = P.safeStorage(win); let current = P.loadTheme(storage);
     const sync = (announce) => {
-      const chosen = P.applyTheme(doc, current, storage);
-      btn.textContent = `Theme: ${chosen.label}`;
+      const chosen = P.applyTheme(doc, current, storage); btn.textContent = `Theme: ${chosen.label}`;
       if (announce && live) live.textContent = `Theme set to ${chosen.label}`;
     };
     const onClick = () => { current = P.nextThemeId(current); sync(true); };
-    btn.addEventListener("click", onClick);
-    sync(false);
+    btn.addEventListener("click", onClick); sync(false);
     return () => btn.removeEventListener("click", onClick);
   }
 
@@ -60,12 +64,12 @@
       const signal = activeCtrl ? activeCtrl.signal : undefined;
       if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
       const [s1, s2, s3, st, ms, bc] = await Promise.all([
-        fetchJson("/v1/status.json", S.parsePublicStatus, signal, S.isJsonResponse),
-        fetchJson("/status.json", S.parsePublicStatus, signal, S.isJsonResponse),
-        fetchJson("/public-edge.json", S.parsePublicStatus, signal, S.isJsonResponse),
-        fetchJson("/v1/stats.json", S.parsePublicStats, signal, S.isJsonResponse),
-        fetchJson("/v1/milestones.json", S.parseMilestones, signal, S.isJsonResponse),
-        fetchJson("/v1/build-craft.json", S.parseBuildCraft, signal, S.isJsonResponse),
+        fetchJson("/v1/status.json", S.parsePublicStatus, signal, S),
+        fetchJson("/status.json", S.parsePublicStatus, signal, S),
+        fetchJson("/public-edge.json", S.parsePublicStatus, signal, S),
+        fetchJson("/v1/stats.json", S.parsePublicStats, signal, S),
+        fetchJson("/v1/milestones.json", S.parseMilestones, signal, S),
+        fetchJson("/v1/build-craft.json", S.parseBuildCraft, signal, S),
       ]);
       clearTimeout(timer);
       const liveStatus = s1 || s2 || s3, status = liveStatus || S.FALLBACK_STATUS, stats = st || S.FALLBACK_STATS;
@@ -76,7 +80,7 @@
       setText(root, "[data-status-updated]", S.formatEpochUtc(status.updated_epoch)); setText(root, "[data-status-services]", status.services_ok !== undefined ? String(status.services_ok) : "Unavailable");
       setText(root, "[data-stat-uptime]", s ? `${(s.uptime_bp / 100).toFixed(2)}%` : "Unavailable"); setText(root, "[data-stat-projects]", s ? String(s.active_projects) : "Unavailable");
       setText(root, "[data-stat-builds]", s ? String(s.verified_builds_30d) : "Unavailable"); setText(root, "[data-stat-bucket]", s ? S.formatBucket(s.median_build_bucket) : "Unavailable");
-      setText(root, "[data-craft-summary]", build_craft.summary); setText(root, "[data-status-raw]", JSON.stringify({ status, stats, milestones, build_craft }, null, 2));
+      setText(root, "[data-craft-summary]", build_craft.summary); setText(root, "[data-status-raw]", S.boundRawJson({ status, stats, milestones, build_craft }));
       renderList(doc, root.querySelector("[data-milestones-list]"), milestones, stats.etas, S.formatEpochUtc);
       if (btn) { btn.disabled = false; btn.setAttribute("aria-busy", "false"); }
     };
@@ -86,23 +90,16 @@
       const open = drawerBtn.getAttribute("aria-expanded") === "true";
       drawerBtn.setAttribute("aria-expanded", String(!open)); drawer.hidden = open;
     };
-    btn && btn.addEventListener("click", refresh); drawerBtn && drawerBtn.addEventListener("click", onToggle);
-    void refresh();
-
+    btn && btn.addEventListener("click", refresh); drawerBtn && drawerBtn.addEventListener("click", onToggle); void refresh();
     const cleanup = () => {
       clearTimeout(timer); activeCtrl && activeCtrl.abort(); stopTheme();
-      btn && btn.removeEventListener("click", refresh); drawerBtn && drawerBtn.removeEventListener("click", onToggle);
-      delete root.dataset.statusMounted;
+      btn && btn.removeEventListener("click", refresh); drawerBtn && drawerBtn.removeEventListener("click", onToggle); delete root.dataset.statusMounted;
     };
     win && win.addEventListener && win.addEventListener("pagehide", cleanup, { once: true });
     return cleanup;
   }
 
-  if (!global.__HS_STATUS_NO_AUTO__ && global.document) {
-    const root = global.document.getElementById("hs-status-root");
-    if (root) mountStatusPage(root, global.document, global);
-  }
-  const api = { mountStatusPage, STATE_LABEL };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  if (!global.__HS_STATUS_NO_AUTO__ && global.document) { const root = global.document.getElementById("hs-status-root"); if (root) mountStatusPage(root, global.document, global); }
+  const api = { mountStatusPage, STATE_LABEL }; if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.HSStatusClient = api;
 })(typeof window !== "undefined" ? window : globalThis);

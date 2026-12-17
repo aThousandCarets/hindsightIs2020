@@ -1,22 +1,17 @@
 /* Ring-3 public status schema & fail-closed parsers for Hindsight is 2020. */
 (function (global) {
   "use strict";
+  const MAX_EDGE_BYTES = 32768, MAX_RAW_CHARS = 4096;
   const STATES = new Set(["operational", "degraded", "maintenance", "outage"]);
   const BANDS = new Set(["high", "medium", "early"]);
   const BUCKETS = new Set(["<1m", "1-5m", "5-15m", ">15m", "unknown"]);
   const FALLBACK_STATUS = {
-    schema_v: 1,
-    state: "unavailable",
-    headline: "Status unavailable — live snapshot unreachable.",
-    updated_epoch: null,
-    domain: "hindsightis2020.us",
+    schema_v: 1, state: "unavailable", headline: "Status unavailable — live snapshot unreachable.",
+    updated_epoch: null, domain: "hindsightis2020.us",
   };
   const FALLBACK_STATS = { schema_v: 1, stats: null, etas: [] };
   const FALLBACK_MILESTONES = [];
-  const FALLBACK_BUILD_CRAFT = {
-    schema_v: 1,
-    summary: "Static build verified; live telemetry unavailable.",
-  };
+  const FALLBACK_BUILD_CRAFT = { schema_v: 1, summary: "Static build verified; live telemetry unavailable." };
 
   const isRec = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
   const asStr = (v, max = 160) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
@@ -26,6 +21,13 @@
   function isJsonResponse(res) {
     const ct = (res && res.headers && res.headers.get("content-type") || "").toLowerCase();
     return ct.includes("application/json") || ct.includes("+json");
+  }
+
+  function boundRawJson(payload, max = MAX_RAW_CHARS) {
+    const s = JSON.stringify(payload, null, 2) || "";
+    if (s.length <= max) return s;
+    const suffix = "\n... [truncated]";
+    return s.slice(0, Math.max(0, max - suffix.length)) + suffix;
   }
 
   function parsePublicStatus(raw) {
@@ -42,8 +44,7 @@
     if (!isRec(raw)) return null;
     const id = asStr(raw.id, 64), label = asStr(raw.label, 140), band = asStr(raw.confidence_band, 24);
     const window_epoch = asInt(raw.window_epoch, 1000000000);
-    return id && label && window_epoch !== null && band && BANDS.has(band)
-      ? { id, label, window_epoch, confidence_band: band } : null;
+    return id && label && window_epoch !== null && band && BANDS.has(band) ? { id, label, window_epoch, confidence_band: band } : null;
   }
 
   function parsePublicStats(raw) {
@@ -51,7 +52,7 @@
     const s = raw.stats, uptime_bp = asInt(s.uptime_bp, 0, 10000), active_projects = asInt(s.active_projects, 0, 999);
     const verified_builds_30d = asInt(s.verified_builds_30d, 0, 999999), bucket = asStr(s.median_build_bucket, 24);
     if (uptime_bp === null || active_projects === null || verified_builds_30d === null || !bucket || !BUCKETS.has(bucket)) return null;
-    const etas = Array.isArray(raw.etas) ? raw.etas.map(parseEta).filter(Boolean).slice(0, 12) : [];
+    const etas = Array.isArray(raw.etas) ? raw.etas.slice(0, 32).map(parseEta).filter(Boolean).slice(0, 12) : [];
     const updated_epoch = asInt(raw.updated_epoch, 1000000000) ?? undefined;
     return { schema_v: 1, updated_epoch, stats: { uptime_bp, active_projects, verified_builds_30d, median_build_bucket: bucket }, etas };
   }
@@ -74,10 +75,10 @@
     if (!isRec(raw)) return null;
     const verified_suites = asInt(raw.verified_suites, 0, 99999) ?? undefined;
     const passing_checks = asInt(raw.passing_checks, 0, 99999) ?? undefined;
-    const liveSummary = verified_suites !== undefined && passing_checks !== undefined
-      ? `${passing_checks} checks passing across ${verified_suites} suites` : null;
+    const projects = Array.isArray(raw.projects) ? raw.projects.slice(0, 32).map((p) => asStr(p, 64)).filter(Boolean).slice(0, 16) : undefined;
+    const liveSummary = verified_suites !== undefined && passing_checks !== undefined ? `${passing_checks} checks passing across ${verified_suites} suites` : null;
     const summary = liveSummary ?? asStr(raw.summary ?? raw.headline, 240);
-    return summary ? { schema_v: 1, summary, verified_suites, passing_checks } : null;
+    return summary ? { schema_v: 1, summary, verified_suites, passing_checks, projects } : null;
   }
 
   function formatEpochUtc(epoch) {
@@ -87,16 +88,15 @@
   }
 
   function formatBucket(bucket) {
-    if (bucket === "<1m") return "< 1 min";
-    if (bucket === "1-5m") return "1-5 min";
-    if (bucket === "5-15m") return "5-15 min";
-    if (bucket === ">15m") return "> 15 min";
+    if (bucket === "<1m") return "< 1 min"; if (bucket === "1-5m") return "1-5 min";
+    if (bucket === "5-15m") return "5-15 min"; if (bucket === ">15m") return "> 15 min";
     return "Pending";
   }
 
   const api = {
-    STATES, BANDS, BUCKETS, FALLBACK_STATUS, FALLBACK_STATS, FALLBACK_MILESTONES, FALLBACK_BUILD_CRAFT,
-    isJsonResponse, parsePublicStatus, parsePublicStats, parseMilestones, parseBuildCraft, formatEpochUtc, formatBucket,
+    MAX_EDGE_BYTES, MAX_RAW_CHARS, STATES, BANDS, BUCKETS,
+    FALLBACK_STATUS, FALLBACK_STATS, FALLBACK_MILESTONES, FALLBACK_BUILD_CRAFT,
+    isJsonResponse, boundRawJson, parsePublicStatus, parsePublicStats, parseMilestones, parseBuildCraft, formatEpochUtc, formatBucket,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.HSStatusSchema = api;
