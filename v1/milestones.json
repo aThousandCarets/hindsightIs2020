@@ -1,0 +1,1 @@
+{"schema_v":1,"domain":"hindsightis2020.us","updated_epoch":1797548400,"milestones":[{"id":"public-edge-v1","title":"Public edge status and metrics plane live","target_epoch":1797501600},{"id":"static-verification","title":"Automated build and accessibility checks passing","target_epoch":1797541200}]}
