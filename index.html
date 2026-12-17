@@ -6,11 +6,15 @@
 <html lang="en" data-theme="basalt">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="description" content="Uncover the hidden winding path from bottom Start to top Finish in this daily fog-of-war maze puzzle.">
   <meta name="author" content="M. Dale">
   <meta name="copyright" content="aThousandCarets, LLC.">
   <meta name="theme-color" content="#171514">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-any-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-any-512.png">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=1">
   <title>Hindsight is 2020</title>
   <link rel="stylesheet" href="./themes.css?v=1">
@@ -19,6 +23,7 @@
   <link rel="stylesheet" href="./share-copy.css?v=1">
   <link rel="stylesheet" href="./release-notice.css?v=1">
   <link rel="stylesheet" href="./context-feedback.css?v=1">
+  <link rel="stylesheet" href="./pwa-shell.css?v=1">
 </head>
 <body>
   <a class="skip-link" href="#maze-panel">Skip to maze</a>
@@ -83,6 +88,8 @@
     </section>
   </main>
 
+  <div id="pwa-status" class="pwa-status" role="status" aria-live="polite" hidden></div>
+
   <footer class="foot">
     <span class="atomic" data-atomic>© 2026 aThousandCarets, LLC. All rights reserved.</span>
     <span class="foot-sep" aria-hidden="true">·</span>
@@ -118,5 +125,6 @@
   <script src="./context-feedback-submit.js?v=1"></script>
   <script src="./context-feedback-dom.js?v=1"></script>
   <script src="./context-feedback.js?v=1"></script>
+  <script src="./pwa-shell.js?v=1"></script>
 </body>
 </html>
