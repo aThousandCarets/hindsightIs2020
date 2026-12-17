@@ -151,6 +151,58 @@ test("context-feedback-redact & submit: route norm, fail-closed block, reply_to 
   assert.ok(sub.utf8ByteLength(built.body) <= 2048);
 });
 
+test("context-feedback-redact: extractCleanSnippet and captureAnchor strip script, style, and noscript nodes", () => {
+  const { ctx } = loadContextFeedback();
+  const redact = ctx.HindsightContextFeedbackRedact;
+  assert.equal(redact.extractCleanSnippet(null), "");
+  assert.equal(redact.extractCleanSnippet({ tagName: "SCRIPT", textContent: "const x = 1;" }), "");
+  assert.equal(redact.extractCleanSnippet({ tagName: "style", textContent: "body{color:red}" }), "");
+  assert.equal(redact.extractCleanSnippet({ tagName: "noscript", textContent: "Turn on JS" }), "");
+  assert.equal(redact.extractCleanSnippet({ nodeType: 3, nodeValue: "Leaf text" }), "Leaf text");
+
+  const cloneKids = [
+    { tagName: "SPAN", textContent: "Visible intro" },
+    { tagName: "SCRIPT", textContent: "window.__inlineTest = 1;" },
+    { tagName: "STYLE", textContent: ".secret { color: red; }" },
+    { tagName: "NOSCRIPT", textContent: "Enable JS" },
+    { tagName: "SPAN", textContent: " Visible tail" },
+  ];
+  for (const k of cloneKids) k.remove = () => { const i = cloneKids.indexOf(k); if (i >= 0) cloneKids.splice(i, 1); };
+  const clone = {
+    get textContent() { return cloneKids.map(k => k.textContent).join(""); },
+    querySelectorAll(sel) {
+      assert.equal(sel, "script, style, noscript");
+      return cloneKids.filter(k => ["SCRIPT", "STYLE", "NOSCRIPT"].includes(k.tagName));
+    },
+  };
+  const cloneTarget = {
+    tagName: "DIV",
+    textContent: "Visible intro window.__inlineTest = 1; .secret { color: red; } Enable JS Visible tail",
+    cloneNode(deep) { assert.equal(deep, true); return clone; },
+  };
+  assert.equal(redact.extractCleanSnippet(cloneTarget), "Visible intro Visible tail");
+
+  const treeTarget = {
+    tagName: "ARTICLE",
+    textContent: "leaked script inline",
+    childNodes: [
+      { nodeType: 3, nodeValue: "Alpha" },
+      { tagName: "SCRIPT", textContent: "const secret = 1;" },
+      { tagName: "STYLE", textContent: "body{}" },
+      { tagName: "NOSCRIPT", textContent: "Fallback" },
+      { tagName: "P", children: [{ tagName: "SPAN", textContent: "Beta" }, { tagName: "SCRIPT", textContent: "hidden" }, { tagName: "SPAN", textContent: "Gamma" }] },
+    ],
+  };
+  assert.equal(redact.extractCleanSnippet(treeTarget), "Alpha Beta Gamma");
+  assert.equal(redact.extractCleanSnippet({ tagName: "SECTION", textContent: "leaked", children: [{ tagName: "SCRIPT", textContent: "bad" }, { tagName: "P", textContent: "Clean child" }, { tagName: "STYLE", textContent: "css" }] }), "Clean child");
+  assert.equal(redact.extractCleanSnippet({ tagName: "MAIN", textContent: "leaked", children: [{ tagName: "SCRIPT", textContent: "bad" }, { tagName: "NOSCRIPT", textContent: "off" }] }), "");
+  assert.equal(redact.extractCleanSnippet({ tagName: "MAIN", textContent: "Flat paragraph", children: [] }), "Flat paragraph");
+
+  const fakeWin = { innerWidth: 1000, innerHeight: 800, location: { pathname: "/daily" } };
+  assert.equal(redact.captureAnchor(treeTarget, 200, 100, fakeWin).rawSnippet, "Alpha Beta Gamma");
+  assert.equal(redact.captureAnchor({ tagName: "SCRIPT", textContent: "bad" }, 10, 10, fakeWin).rawSnippet, "");
+});
+
 test("context-feedback: zero-mailto popover, LIV-07 OFF fallback, Add reply-to toggle, and LIV-07 ON relay", async () => {
   const fetchCalls = [];
   let nextResp = async () => new Response(JSON.stringify({ ok: true }), { status: 202 });
