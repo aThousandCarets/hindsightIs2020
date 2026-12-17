@@ -3,7 +3,7 @@
   "use strict";
 
   const FEEDBACK_ENDPOINT = "https://feedback.athousandcarets.com/v1/submit";
-  const PUBLIC_FEEDBACK_RELAY_ENABLED = false;
+  const PUBLIC_FEEDBACK_RELAY_ENABLED = true;
   const FEEDBACK_TIMEOUT_MS = 6000;
   const MAX_PAYLOAD_BYTES = 2048;
   const PRIVACY_NOTICE =

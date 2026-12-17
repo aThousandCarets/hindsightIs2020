@@ -137,7 +137,7 @@ test("context-feedback-redact & submit: route norm, fail-closed block, reply_to 
   assert.equal("mailtoHref" in note, false);
   assert.ok(note.markdown.includes("- **Reply-To:** alice@example.com"));
 
-  assert.equal(sub.PUBLIC_FEEDBACK_RELAY_ENABLED, false);
+  assert.equal(sub.PUBLIC_FEEDBACK_RELAY_ENABLED, true);
   assert.equal(sub.PRIVACY_NOTICE, "No email required · No tracking cookies · Private 30-day retention · Please don't include sensitive personal info.");
   const built = sub.buildSubmissionPayload(redact, {
     site: "000", anchor: { route: "/daily?q=1", selector: "main", xPct: 10, yPct: 20, rawSnippet: "Fog" },
@@ -158,7 +158,7 @@ test("context-feedback: zero-mailto popover, LIV-07 OFF fallback, Add reply-to t
   const ctl = ctx.HindsightContextFeedback.initContextFeedback({ doc, win: ctx });
   assert.ok(ctl && ctl.popover.hidden === true && ctl.emailLink === undefined);
   assert.equal(ctl.root.getAttribute("data-site"), "000");
-  assert.equal(ctl.root.getAttribute("data-relay-enabled"), "false");
+  assert.equal(ctl.root.getAttribute("data-relay-enabled"), "true");
   assert.equal(ctl.hpInput.getAttribute("aria-hidden"), "true");
   assert.equal(ctl.hpInput.getAttribute("tabindex"), "-1");
   assert.equal(ctl.hpInput.getAttribute("data-no-persist"), "");
@@ -178,6 +178,7 @@ test("context-feedback: zero-mailto popover, LIV-07 OFF fallback, Add reply-to t
   assert.equal(fetchCalls.length, 0);
   assert.match(ctl.statusEl.textContent, /Please add a brief note/);
 
+  ctl.root.setAttribute("data-relay-enabled", "false");
   ctl.noteInput.value = "Love the fog walls! Contact bob@test.com";
   ctl.noteInput.dispatch("input");
   await ctl.sendBtn.dispatch("click");
@@ -191,7 +192,7 @@ test("context-feedback: zero-mailto popover, LIV-07 OFF fallback, Add reply-to t
   for (const entry of [...timers.values()]) entry.fn();
   assert.equal(ctl.copyBtn.textContent, "Copy Clean Note");
 
-  // Activate LIV-07 dynamically and test 429, 503, timeout, and 202
+  // Restore LIV-07 ON dynamically and test 429, 503, timeout, and 202
   ctl.root.setAttribute("data-relay-enabled", "true");
   ctl.replyToggle.dispatch("click");
   assert.equal(ctl.replyPanel.hidden, false);
