@@ -70,3 +70,37 @@ test('000 status bounds: pre-slice 32 cap, boundRawJson<=4096, oversized Content
     assert.equal(new RegExp(`\\b${'8' + '8'}\\b`).test(raw), false);
   }
 });
+
+test('000 live v1/*.json parse -> Operational, uptime_bp=0 -> Tracking, 9995 -> 99.95%, zero numbered prefixes', async () => {
+  const files = ['status.json', 'stats.json', 'milestones.json', 'build-craft.json'];
+  const raw = Object.fromEntries(files.map((f) => [f, readFileSync(new URL(`../v1/${f}`, import.meta.url), 'utf8')]));
+  for (const [f, txt] of Object.entries(raw)) assert.equal(/\b\d{3}-/.test(txt), false, `numbered repo prefix in ${f}`);
+  const map = new Map([
+    ['theme-btn', makeEl('button')], ['theme-status', makeEl('span')], ['[data-status-refresh]', makeEl()],
+    ['[data-stats-toggle]', makeEl()], ['[data-stats-drawer]', makeEl()], ['[data-status-badge]', makeEl()],
+    ['[data-status-source]', makeEl()], ['[data-status-headline]', makeEl()], ['[data-status-domain]', makeEl()],
+    ['[data-status-updated]', makeEl()], ['[data-status-services]', makeEl()], ['[data-stat-uptime]', makeEl()],
+    ['[data-stat-projects]', makeEl()], ['[data-stat-builds]', makeEl()], ['[data-stat-bucket]', makeEl()],
+    ['[data-craft-summary]', makeEl()], ['[data-status-raw]', makeEl()], ['[data-milestones-list]', makeEl()],
+  ]);
+  const root = { dataset: {}, querySelector: (s) => map.get(s) ?? null };
+  const doc = { documentElement: { dataset: {} }, createElement: (t) => makeEl(t), getElementById: (id) => map.get(id) ?? null, querySelector: () => null };
+  const prevFetch = globalThis.fetch;
+  const serve = (ov) => async (u) => {
+    const k = String(u).replace(/^\/v1\//, '');
+    if (!(k in raw)) return { ok: false, headers: new Headers(), text: async () => '' };
+    return { ok: true, headers: new Headers({ 'content-type': 'application/json' }), text: async () => (k === 'stats.json' && ov ? ov : raw[k]) };
+  };
+  try {
+    globalThis.fetch = serve(null);
+    const c1 = mountStatusPage(root, doc, { addEventListener() {} }); await new Promise((r) => setTimeout(r, 15));
+    assert.equal(map.get('[data-status-badge]').textContent, 'Operational ✓');
+    assert.equal(map.get('[data-stat-uptime]').textContent, 'Tracking');
+    c1();
+    const st = JSON.parse(raw['stats.json']); st.stats.uptime_bp = 9995;
+    globalThis.fetch = serve(JSON.stringify(st));
+    const c2 = mountStatusPage(root, doc, { addEventListener() {} }); await new Promise((r) => setTimeout(r, 15));
+    assert.equal(map.get('[data-stat-uptime]').textContent, '99.95%');
+    c2();
+  } finally { globalThis.fetch = prevFetch; }
+});
