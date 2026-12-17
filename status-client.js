@@ -78,7 +78,7 @@
       setText(root, "[data-status-badge]", STATE_LABEL[status.state] || "Unavailable ○"); setText(root, "[data-status-source]", liveStatus || st ? "Live edge snapshot" : "Static fallback snapshot");
       setText(root, "[data-status-headline]", status.headline); setText(root, "[data-status-domain]", status.domain);
       setText(root, "[data-status-updated]", S.formatEpochUtc(status.updated_epoch)); setText(root, "[data-status-services]", status.services_ok !== undefined ? String(status.services_ok) : "Unavailable");
-      setText(root, "[data-stat-uptime]", s ? `${(s.uptime_bp / 100).toFixed(2)}%` : "Unavailable"); setText(root, "[data-stat-projects]", s ? String(s.active_projects) : "Unavailable");
+      setText(root, "[data-stat-uptime]", s?.uptime_bp === 0 ? "Tracking" : s ? `${(s.uptime_bp / 100).toFixed(2)}%` : "Unavailable"); setText(root, "[data-stat-projects]", s ? String(s.active_projects) : "Unavailable");
       setText(root, "[data-stat-builds]", s ? String(s.verified_builds_30d) : "Unavailable"); setText(root, "[data-stat-bucket]", s ? S.formatBucket(s.median_build_bucket) : "Unavailable");
       setText(root, "[data-craft-summary]", build_craft.summary); setText(root, "[data-status-raw]", S.boundRawJson({ status, stats, milestones, build_craft }));
       renderList(doc, root.querySelector("[data-milestones-list]"), milestones, stats.etas, S.formatEpochUtc);
