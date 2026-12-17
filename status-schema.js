@@ -1,0 +1,103 @@
+/* Ring-3 public status schema & fail-closed parsers for Hindsight is 2020. */
+(function (global) {
+  "use strict";
+  const STATES = new Set(["operational", "degraded", "maintenance", "outage"]);
+  const BANDS = new Set(["high", "medium", "early"]);
+  const BUCKETS = new Set(["<1m", "1-5m", "5-15m", ">15m", "unknown"]);
+  const FALLBACK_STATUS = {
+    schema_v: 1,
+    state: "unavailable",
+    headline: "Status unavailable — live snapshot unreachable.",
+    updated_epoch: null,
+    domain: "hindsightis2020.us",
+  };
+  const FALLBACK_STATS = { schema_v: 1, stats: null, etas: [] };
+  const FALLBACK_MILESTONES = [];
+  const FALLBACK_BUILD_CRAFT = {
+    schema_v: 1,
+    summary: "Static build verified; live telemetry unavailable.",
+  };
+
+  const isRec = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+  const asStr = (v, max = 160) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  const asInt = (v, min = 0, max = 9999999999) =>
+    typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : null;
+
+  function isJsonResponse(res) {
+    const ct = (res && res.headers && res.headers.get("content-type") || "").toLowerCase();
+    return ct.includes("application/json") || ct.includes("+json");
+  }
+
+  function parsePublicStatus(raw) {
+    if (!isRec(raw) || raw.schema_v !== 1) return null;
+    const state = asStr(raw.state, 24), headline = asStr(raw.headline, 220), domain = asStr(raw.domain, 120);
+    const updated_epoch = asInt(raw.updated_epoch, 1000000000);
+    if (!state || !STATES.has(state) || !headline || updated_epoch === null || !domain) return null;
+    const plane_version = asInt(raw.plane_version, 1, 99) ?? undefined;
+    const services_ok = asInt(raw.services_ok, 0, 999) ?? undefined;
+    return { schema_v: 1, plane_version, state, headline, updated_epoch, domain, services_ok };
+  }
+
+  function parseEta(raw) {
+    if (!isRec(raw)) return null;
+    const id = asStr(raw.id, 64), label = asStr(raw.label, 140), band = asStr(raw.confidence_band, 24);
+    const window_epoch = asInt(raw.window_epoch, 1000000000);
+    return id && label && window_epoch !== null && band && BANDS.has(band)
+      ? { id, label, window_epoch, confidence_band: band } : null;
+  }
+
+  function parsePublicStats(raw) {
+    if (!isRec(raw) || raw.schema_v !== 1 || !isRec(raw.stats)) return null;
+    const s = raw.stats, uptime_bp = asInt(s.uptime_bp, 0, 10000), active_projects = asInt(s.active_projects, 0, 999);
+    const verified_builds_30d = asInt(s.verified_builds_30d, 0, 999999), bucket = asStr(s.median_build_bucket, 24);
+    if (uptime_bp === null || active_projects === null || verified_builds_30d === null || !bucket || !BUCKETS.has(bucket)) return null;
+    const etas = Array.isArray(raw.etas) ? raw.etas.map(parseEta).filter(Boolean).slice(0, 12) : [];
+    const updated_epoch = asInt(raw.updated_epoch, 1000000000) ?? undefined;
+    return { schema_v: 1, updated_epoch, stats: { uptime_bp, active_projects, verified_builds_30d, median_build_bucket: bucket }, etas };
+  }
+
+  function parseMilestones(raw) {
+    const list = isRec(raw) && Array.isArray(raw.milestones) ? raw.milestones : Array.isArray(raw) ? raw : null;
+    if (!list) return null;
+    const out = [];
+    for (const item of list.slice(0, 16)) {
+      if (!isRec(item)) continue;
+      const id = asStr(item.id, 64), title = asStr(item.title ?? item.label, 160);
+      const status = asStr(item.status ?? item.state, 32) ?? undefined;
+      const target_epoch = asInt(item.target_epoch, 0) ?? undefined;
+      if (id && title) out.push({ id, title, status, target_epoch });
+    }
+    return out;
+  }
+
+  function parseBuildCraft(raw) {
+    if (!isRec(raw)) return null;
+    const verified_suites = asInt(raw.verified_suites, 0, 99999) ?? undefined;
+    const passing_checks = asInt(raw.passing_checks, 0, 99999) ?? undefined;
+    const liveSummary = verified_suites !== undefined && passing_checks !== undefined
+      ? `${passing_checks} checks passing across ${verified_suites} suites` : null;
+    const summary = liveSummary ?? asStr(raw.summary ?? raw.headline, 240);
+    return summary ? { schema_v: 1, summary, verified_suites, passing_checks } : null;
+  }
+
+  function formatEpochUtc(epoch) {
+    if (!epoch || epoch <= 0) return "Unavailable";
+    const d = new Date(epoch * 1000);
+    return Number.isNaN(d.getTime()) ? "Unavailable" : d.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+  }
+
+  function formatBucket(bucket) {
+    if (bucket === "<1m") return "< 1 min";
+    if (bucket === "1-5m") return "1-5 min";
+    if (bucket === "5-15m") return "5-15 min";
+    if (bucket === ">15m") return "> 15 min";
+    return "Pending";
+  }
+
+  const api = {
+    STATES, BANDS, BUCKETS, FALLBACK_STATUS, FALLBACK_STATS, FALLBACK_MILESTONES, FALLBACK_BUILD_CRAFT,
+    isJsonResponse, parsePublicStatus, parsePublicStats, parseMilestones, parseBuildCraft, formatEpochUtc, formatBucket,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  global.HSStatusSchema = api;
+})(typeof window !== "undefined" ? window : globalThis);

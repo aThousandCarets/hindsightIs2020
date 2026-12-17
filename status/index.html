@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-any-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-any-512.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Public edge status and delivery summary for Hindsight is 2020.">
+<meta name="copyright" content="aThousandCarets, LLC.">
+<meta name="theme-color" content="#171514">
+<title>Status — Hindsight is 2020</title>
+<script>
+(function(){try{var d=document.documentElement,t=localStorage.getItem("hindsight_theme_v1")||"basalt",m=document.querySelector('meta[name="theme-color"]'),c={basalt:"#171514",oled:"#000000",linen:"#f6f3ea"};d.dataset.theme=c[t]?t:"basalt";if(m)m.setAttribute("content",c[d.dataset.theme]);}catch(_){}})();
+</script>
+<link rel="stylesheet" href="/themes.css?v=1">
+<link rel="stylesheet" href="/status-page.css?v=1">
+</head>
+<body>
+<a class="skip-link" href="#hs-status-root">Skip to status summary</a>
+<main id="hs-status-root" class="wrap" tabindex="-1" data-edge-state="unavailable">
+  <div class="hs-topbar">
+    <a class="hs-back" href="/">← Back to Hindsight is 2020</a>
+    <button id="theme-btn" class="hs-status-btn" type="button">Theme: Warm Basalt</button>
+  </div>
+  <span id="theme-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
+  <header class="hs-hero">
+    <h1>Public Edge Status</h1>
+    <p>Read-only health and delivery summary for Hindsight is 2020, falling back cleanly to a static snapshot when live edge endpoints are unavailable.</p>
+  </header>
+  <div class="hs-status-stack">
+    <section class="hs-status-card" aria-labelledby="hs-plane-h">
+      <div class="hs-status-row">
+        <div class="hs-status-badges">
+          <span class="hs-state-pill" data-status-badge>Unavailable ○</span>
+          <output class="hs-source-pill" data-status-source role="status" aria-live="polite">Static fallback snapshot</output>
+        </div>
+        <button type="button" class="hs-status-btn" data-status-refresh aria-busy="false">Refresh</button>
+      </div>
+      <h2 id="hs-plane-h">Public Edge Plane</h2>
+      <p class="hs-status-headline" data-status-headline>Status unavailable — live snapshot unreachable.</p>
+      <dl class="hs-status-meta">
+        <div><dt>Domain</dt><dd class="hs-code-chip" data-status-domain>hindsightis2020.us</dd></div>
+        <div><dt>Updated</dt><dd data-status-updated>Unavailable</dd></div>
+        <div><dt>Services Passing</dt><dd data-status-services>Unavailable</dd></div>
+      </dl>
+    </section>
+    <section class="hs-status-card" aria-labelledby="hs-ms-h">
+      <h2 id="hs-ms-h">Public Milestones &amp; Windows</h2>
+      <ul class="hs-status-list" data-milestones-list>
+        <li class="hs-status-item"><span>No live milestone or window data available.</span><span class="hs-status-item-meta">Unavailable</span></li>
+      </ul>
+    </section>
+    <section class="hs-status-card" aria-labelledby="hs-stats-h">
+      <div class="hs-status-row">
+        <h2 id="hs-stats-h">Delivery Metrics</h2>
+        <button type="button" class="hs-status-btn" data-stats-toggle aria-expanded="false" aria-controls="hs-stats-drawer">Stats for Nerds</button>
+      </div>
+      <div id="hs-stats-drawer" class="hs-stats-drawer" data-stats-drawer hidden>
+        <dl class="hs-stats-grid">
+          <div class="hs-stat-box"><dt>30d Uptime</dt><dd data-stat-uptime>Unavailable</dd></div>
+          <div class="hs-stat-box"><dt>Active Projects</dt><dd data-stat-projects>Unavailable</dd></div>
+          <div class="hs-stat-box"><dt>Verified Builds (30d)</dt><dd data-stat-builds>Unavailable</dd></div>
+          <div class="hs-stat-box"><dt>Median Build Window</dt><dd data-stat-bucket>Unavailable</dd></div>
+        </dl>
+        <p class="hs-craft-note" data-craft-summary>Static build verified; live telemetry unavailable.</p>
+        <pre class="hs-raw-json" data-status-raw></pre>
+      </div>
+    </section>
+  </div>
+  <footer class="foot">
+    <span class="atomic" data-atomic>© 2026 aThousandCarets, LLC. All rights reserved.</span>
+    <span aria-hidden="true">·</span>
+    <a class="atomic" data-atomic href="https://athousandcarets.com/legal/privacy" target="_blank" rel="noopener noreferrer">Privacy Notice</a>
+  </footer>
+</main>
+<script defer src="/prefs-state.js?v=1"></script>
+<script defer src="/status-schema.js?v=1"></script>
+<script defer src="/status-client.js?v=1"></script>
+</body>
+</html>
