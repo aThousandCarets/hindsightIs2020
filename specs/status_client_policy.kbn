@@ -1,0 +1,49 @@
+@StatusClientPolicy
+  $res_ok: bool = false
+  $is_json: bool = false
+  $cl_ok: bool = false
+  $has_stats: bool = false
+  $uptime_zero: bool = false
+
+  #pending -> fetch_gate [$res_ok && $is_json && $cl_ok] -> #read_body [final]
+  #pending -> fetch_gate [!$res_ok] -> #drop [final]
+  #pending -> fetch_gate [$res_ok && !$is_json] -> #drop [final]
+  #pending -> fetch_gate [$res_ok && $is_json && !$cl_ok] -> #drop [final]
+
+  #pending -> uptime_mode [!$has_stats] -> #unavailable [final]
+  #pending -> uptime_mode [$has_stats && $uptime_zero] -> #tracking [final]
+  #pending -> uptime_mode [$has_stats && !$uptime_zero] -> #percent [final]
+
+test "non-json or oversized response drops cleanly" {
+  set $res_ok = true
+  set $is_json = true
+  send fetch_gate
+  expect state #drop
+  expect final true
+}
+
+test "valid json within edge byte cap reads body" {
+  set $res_ok = true
+  set $is_json = true
+  set $cl_ok = true
+  send fetch_gate
+  expect state #read_body
+  expect final true
+}
+
+test "zero uptime_bp displays tracking mode" {
+  set $has_stats = true
+  set $uptime_zero = true
+  send uptime_mode
+  expect state #tracking
+  expect final true
+}
+
+prop "seeded fetch_gate always valid and final" seed = 179 trials = 100 {
+  gen $res_ok in bool
+  gen $is_json in bool
+  gen $cl_ok in bool
+  send fetch_gate
+  expect valid
+  expect final true
+}

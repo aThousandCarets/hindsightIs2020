@@ -1,11 +1,10 @@
 /* Main UI controller for Hindsight is 2020 static puzzle app. */
 (function (global) {
   "use strict";
-
+  const stepApp = (f) => { const p = global.HindsightKobanPolicies?.appSelect; const r = p?.tryStep(p.INITIAL_STATE, p.Event.SelectOutcome, { ...p.defaultContext(), ...f }); return r && r.ok ? r.next : null; };
   function initApp(doc = global.document, win = global) {
     const { HindsightMaze: mazeApi, HindsightGame: gameApi, HindsightRender: renderApi, HindsightShare: shareApi, HindsightPrefs: prefsApi, HindsightStreak: streakApi, HindsightShareCopy: shareCopyApi, HindsightFogReveal: fogApi } = global;
     if (!doc || !mazeApi || !gameApi || !renderApi || !shareApi || !prefsApi) return null;
-
     const storage = prefsApi.safeStorage(win), el = id => doc.getElementById(id);
     const streakStore = streakApi ? streakApi.createStreakStore(win) : null;
     const gridEl = el("maze-grid"), statusEl = el("hud-status"), winPanel = el("win-panel");
@@ -13,7 +12,6 @@
     const themeBtn = el("theme-btn"), dateEl = el("puzzle-date"), rulesDialog = el("rules-dialog"), biggestCard = el("stat-biggest-card");
     const revToggle = el("reveal-toggle-btn"), revReplay = el("reveal-replay-btn");
     const stats = { moves: el("stat-moves"), par: el("stat-par"), streak: el("stat-streak"), best: el("stat-best") };
-
     let mode = "daily", size = 5, practiceNonce = 1, focusIndex = 0, dateKey = mazeApi.utcDateKey(), state = null;
     let biggestStreak = streakStore ? streakStore.load() : 0, runHitNewRecord = false, revealLimit = -1;
     let themeId = prefsApi.applyTheme(doc, prefsApi.loadTheme(storage), storage).id;
@@ -70,9 +68,10 @@
     function onMove(nextIdx) { focusIndex = nextIdx; paint(true); }
     function onSelect(idx) {
       focusIndex = idx;
-      const res = gameApi.revealCell(state, idx);
-      if (res.outcome === "blocked") {
-        announce(state.won ? "Maze already solved." : "Tap the Start tile first, then step onto cells adjacent to your revealed path.");
+      const res = gameApi.revealCell(state, idx), isBlocked = res.outcome === "blocked";
+      if (isBlocked) {
+        const bk = stepApp({ is_blocked: true, is_won: Boolean(state.won), is_win_move: false, is_path_move: false, is_new_record: false }) || (state.won ? "blocked_won" : "blocked_start");
+        announce(bk === "blocked_won" ? "Maze already solved." : "Tap the Start tile first, then step onto cells adjacent to your revealed path.");
         return paint(false);
       }
       state = res.state;
@@ -82,12 +81,14 @@
         : { biggestStreak, isNewRecord: false };
       biggestStreak = upd.biggestStreak;
       if (upd.isNewRecord) runHitNewRecord = true;
-      if (res.outcome === "win") {
+      const kind = stepApp({ is_blocked: false, is_won: Boolean(state.won), is_win_move: res.outcome === "win", is_path_move: res.outcome === "path", is_new_record: Boolean(upd.isNewRecord) })
+        || (res.outcome === "win" ? (upd.isNewRecord ? "win_record" : "win") : (res.outcome === "path" ? (upd.isNewRecord ? "path_record" : "path") : "void"));
+      if (kind === "win" || kind === "win_record") {
         prefsApi.recordWin(storage, `${mode}:${size}`, state.moves, state.bestStreak);
         reveal?.start();
         const doneSuffix = reveal?.getState().settled ? " Full maze uncovered in hindsight." : "";
         announce(`Finish reached in ${state.moves} moves! ${runHitNewRecord ? `New biggest streak ${biggestStreak}!` : `Biggest streak ${biggestStreak}.`}${doneSuffix}`);
-      } else announce(res.outcome === "path" ? `Path uncovered. Streak ${state.streak}.${upd.isNewRecord ? ` New biggest streak: ${biggestStreak}!` : ""}` : "Void hit. Adjoining walls revealed in hindsight. Streak reset.");
+      } else announce((kind === "path" || kind === "path_record") ? `Path uncovered. Streak ${state.streak}.${kind === "path_record" ? ` New biggest streak: ${biggestStreak}!` : ""}` : "Void hit. Adjoining walls revealed in hindsight. Streak reset.");
       paint(false);
     }
 

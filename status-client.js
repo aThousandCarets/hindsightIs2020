@@ -6,13 +6,14 @@
     maintenance: "Maintenance ◐", outage: "Outage ×", unavailable: "Unavailable ○",
   };
   const getSchema = () => global.HSStatusSchema || (typeof require === "function" ? require("./status-schema.js") : null);
-
+  const stepSt = (ev, f) => { const p = global.HindsightKobanPolicies?.statusClient; const r = p?.tryStep(p.INITIAL_STATE, ev, { ...p.defaultContext(), ...f }); return r && r.ok ? r.next : null; };
   async function fetchJson(url, parse, signal, S) {
     try {
       const res = await fetch(url, { cache: "no-store", signal, headers: { Accept: "application/json" } });
-      if (!res.ok || !S.isJsonResponse(res)) return null;
       const cl = Number(res.headers && res.headers.get ? res.headers.get("content-length") || 0 : 0);
-      if (Number.isFinite(cl) && cl > S.MAX_EDGE_BYTES) return null;
+      const res_ok = Boolean(res.ok), is_json = Boolean(S.isJsonResponse(res)), cl_ok = !(Number.isFinite(cl) && cl > S.MAX_EDGE_BYTES);
+      const gate = stepSt("fetch_gate", { res_ok, is_json, cl_ok });
+      if (gate ? gate !== "read_body" : (!res_ok || !is_json || !cl_ok)) return null;
       if (typeof res.text === "function") {
         const txt = await res.text();
         return txt.length <= S.MAX_EDGE_BYTES ? parse(JSON.parse(txt)) : null;
@@ -78,7 +79,8 @@
       setText(root, "[data-status-badge]", STATE_LABEL[status.state] || "Unavailable ○"); setText(root, "[data-status-source]", liveStatus || st ? "Live edge snapshot" : "Static fallback snapshot");
       setText(root, "[data-status-headline]", status.headline); setText(root, "[data-status-domain]", status.domain);
       setText(root, "[data-status-updated]", S.formatEpochUtc(status.updated_epoch)); setText(root, "[data-status-services]", status.services_ok !== undefined ? String(status.services_ok) : "Unavailable");
-      setText(root, "[data-stat-uptime]", s?.uptime_bp === 0 ? "Tracking" : s ? `${(s.uptime_bp / 100).toFixed(2)}%` : "Unavailable"); setText(root, "[data-stat-projects]", s ? String(s.active_projects) : "Unavailable");
+      const upMode = stepSt("uptime_mode", { has_stats: Boolean(s), uptime_zero: Boolean(s && s.uptime_bp === 0) }) || (!s ? "unavailable" : (s.uptime_bp === 0 ? "tracking" : "percent"));
+      setText(root, "[data-stat-uptime]", upMode === "tracking" ? "Tracking" : (upMode === "percent" ? `${(s.uptime_bp / 100).toFixed(2)}%` : "Unavailable")); setText(root, "[data-stat-projects]", s ? String(s.active_projects) : "Unavailable");
       setText(root, "[data-stat-builds]", s ? String(s.verified_builds_30d) : "Unavailable"); setText(root, "[data-stat-bucket]", s ? S.formatBucket(s.median_build_bucket) : "Unavailable");
       setText(root, "[data-craft-summary]", build_craft.summary); setText(root, "[data-status-raw]", S.boundRawJson({ status, stats, milestones, build_craft }));
       renderList(doc, root.querySelector("[data-milestones-list]"), milestones, stats.etas, S.formatEpochUtc);

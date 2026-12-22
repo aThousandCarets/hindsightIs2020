@@ -1,0 +1,47 @@
+@AppSelectPolicy
+  $is_blocked: bool = false
+  $is_won: bool = false
+  $is_win_move: bool = false
+  $is_path_move: bool = false
+  $is_new_record: bool = false
+
+  #pending -> select_outcome [$is_blocked && $is_won] -> #blocked_won [final]
+  #pending -> select_outcome [$is_blocked && !$is_won] -> #blocked_start [final]
+  #pending -> select_outcome [!$is_blocked && $is_win_move && $is_new_record] -> #win_record [final]
+  #pending -> select_outcome [!$is_blocked && $is_win_move && !$is_new_record] -> #win [final]
+  #pending -> select_outcome [!$is_blocked && !$is_win_move && $is_path_move && $is_new_record] -> #path_record [final]
+  #pending -> select_outcome [!$is_blocked && !$is_win_move && $is_path_move && !$is_new_record] -> #path [final]
+  #pending -> select_outcome [!$is_blocked && !$is_win_move && !$is_path_move] -> #void [final]
+
+test "blocked move after win reports blocked_won" {
+  set $is_blocked = true
+  set $is_won = true
+  send select_outcome
+  expect state #blocked_won
+  expect final true
+}
+
+test "path move with new record reports path_record" {
+  set $is_path_move = true
+  set $is_new_record = true
+  send select_outcome
+  expect state #path_record
+  expect final true
+}
+
+test "void move reports void" {
+  send select_outcome
+  expect state #void
+  expect final true
+}
+
+prop "seeded select_outcome always valid and final" seed = 173 trials = 100 {
+  gen $is_blocked in bool
+  gen $is_won in bool
+  gen $is_win_move in bool
+  gen $is_path_move in bool
+  gen $is_new_record in bool
+  send select_outcome
+  expect valid
+  expect final true
+}
