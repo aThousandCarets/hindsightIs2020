@@ -1,0 +1,25 @@
+@fog_reveal_fsm
+#idle -> start_sweep -> #sweeping
+#idle -> instant_finish -> #settled
+#idle -> complete -> #idle
+#idle -> skip -> #idle
+#idle -> toggle_hide -> #idle
+#idle -> cancel -> #idle
+#sweeping -> start_sweep -> #sweeping
+#sweeping -> instant_finish -> #settled
+#sweeping -> complete -> #settled
+#sweeping -> skip -> #settled
+#sweeping -> toggle_hide -> #settled
+#sweeping -> cancel -> #idle
+#settled -> start_sweep -> #sweeping
+#settled -> instant_finish -> #settled
+#settled -> complete -> #settled
+#settled -> skip -> #settled
+#settled -> toggle_hide -> #hidden
+#settled -> cancel -> #idle
+#hidden -> start_sweep -> #sweeping
+#hidden -> instant_finish -> #settled
+#hidden -> complete -> #hidden
+#hidden -> skip -> #settled
+#hidden -> toggle_hide -> #settled
+#hidden -> cancel -> #idle

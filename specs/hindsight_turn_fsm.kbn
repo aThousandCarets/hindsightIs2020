@@ -1,0 +1,16 @@
+@hindsight_turn_fsm
+#awaiting_start -> probe_start -> #exploring
+#awaiting_start -> probe_path -> #awaiting_start
+#awaiting_start -> probe_void -> #awaiting_start
+#awaiting_start -> probe_finish -> #awaiting_start
+#awaiting_start -> restart -> #awaiting_start
+#exploring -> probe_start -> #exploring
+#exploring -> probe_path -> #exploring
+#exploring -> probe_void -> #exploring
+#exploring -> probe_finish -> #won
+#exploring -> restart -> #awaiting_start
+#won -> probe_start -> #won
+#won -> probe_path -> #won
+#won -> probe_void -> #won
+#won -> probe_finish -> #won
+#won -> restart -> #awaiting_start
