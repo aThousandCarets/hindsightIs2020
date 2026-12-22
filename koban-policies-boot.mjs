@@ -11,6 +11,8 @@ import * as appSelect from "./koban_gen/app_select_policy.mjs";
 import * as statusClient from "./koban_gen/status_client_policy.mjs";
 import * as fogReveal from "./koban_gen/fog_reveal_fsm.mjs";
 import * as feedbackDom from "./koban_gen/feedback_dom_policy.mjs";
+import * as prefs from "./koban_gen/prefs_policy.mjs";
+import * as gameReveal from "./koban_gen/game_reveal_policy.mjs";
 
 const host = typeof window !== "undefined" ? window : globalThis;
 host.HindsightKobanPolicies = Object.freeze({
@@ -27,4 +29,6 @@ host.HindsightKobanPolicies = Object.freeze({
   statusClient,
   fogReveal,
   feedbackDom,
+  prefs,
+  gameReveal,
 });

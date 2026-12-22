@@ -31,7 +31,11 @@
     return chosen;
   }
 
+  const stepPrefs = (st, ev, f) => { const p = global.HindsightKobanPolicies?.prefs; const r = p?.tryStep(st, ev, { ...p.defaultContext(), ...f }); return r && r.ok ? r.next : null; };
   function nextThemeId(currentId) {
+    const valid = THEMES.some(t => t.id === currentId) ? currentId : THEMES[0].id;
+    const next = stepPrefs(valid, "cycle", {});
+    if (next) return next;
     const idx = THEMES.findIndex(t => t.id === currentId);
     return THEMES[(idx + 1) % THEMES.length].id;
   }
@@ -61,10 +65,11 @@
   function triggerHaptic(outcome, win = global) {
     const reduced = Boolean(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const vib = win.navigator && typeof win.navigator.vibrate === "function" ? win.navigator.vibrate.bind(win.navigator) : null;
-    if (reduced || !vib) return false;
-    if (outcome === "win") return Boolean(vib([18, 45, 28]));
-    if (outcome === "void") return Boolean(vib(32));
-    if (outcome === "path") return Boolean(vib(12));
+    const kind = stepPrefs("basalt", "haptic", { reduced, has_vibrate: Boolean(vib), is_win: outcome === "win", is_void: outcome === "void", is_path: outcome === "path" });
+    if (kind ? (kind === "suppressed" || kind === "none") : (reduced || !vib)) return false;
+    if (kind ? kind === "vibrate_win" : outcome === "win") return Boolean(vib([18, 45, 28]));
+    if (kind ? kind === "vibrate_void" : outcome === "void") return Boolean(vib(32));
+    if (kind ? kind === "vibrate_path" : outcome === "path") return Boolean(vib(12));
     return false;
   }
 
