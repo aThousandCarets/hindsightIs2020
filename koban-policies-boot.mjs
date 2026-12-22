@@ -3,6 +3,8 @@ import * as shareCopy from "./koban_gen/share_copy_fsm.mjs";
 import * as releaseBanner from "./koban_gen/release_banner_policy.mjs";
 import * as feedbackSubmit from "./koban_gen/feedback_submit_policy.mjs";
 import * as shareCard from "./koban_gen/share_card_policy.mjs";
+import * as gridCell from "./koban_gen/grid_cell_policy.mjs";
+import * as feedbackRedact from "./koban_gen/feedback_redact_policy.mjs";
 
 const host = typeof window !== "undefined" ? window : globalThis;
 host.HindsightKobanPolicies = Object.freeze({
@@ -11,4 +13,6 @@ host.HindsightKobanPolicies = Object.freeze({
   releaseBanner,
   feedbackSubmit,
   shareCard,
+  gridCell,
+  feedbackRedact,
 });

@@ -1,0 +1,56 @@
+@GridCellPolicy
+  $h_path: bool = false
+  $h_solid: bool = false
+  $revealed: bool = false
+  $is_start: bool = false
+  $reachable: bool = false
+  $is_path: bool = false
+  $is_finish: bool = false
+
+  #pending -> classify [$h_path] -> #hindsight_path [final]
+  #pending -> classify [!$h_path && $h_solid] -> #hindsight_solid [final]
+  #pending -> classify [!$h_path && !$h_solid && !$revealed && $is_start] -> #start_beacon [final]
+  #pending -> classify [!$h_path && !$h_solid && !$revealed && !$is_start && $reachable] -> #fog_reachable [final]
+  #pending -> classify [!$h_path && !$h_solid && !$revealed && !$is_start && !$reachable] -> #fog [final]
+  #pending -> classify [!$h_path && !$h_solid && $revealed && !$is_path] -> #void [final]
+  #pending -> classify [!$h_path && !$h_solid && $revealed && $is_path && $is_finish] -> #finish [final]
+  #pending -> classify [!$h_path && !$h_solid && $revealed && $is_path && !$is_finish && $is_start] -> #start_path [final]
+  #pending -> classify [!$h_path && !$h_solid && $revealed && $is_path && !$is_finish && !$is_start] -> #path [final]
+
+test "hindsight path precedes solid and revealed flags" {
+  set $h_path = true
+  set $h_solid = true
+  set $revealed = true
+  send classify
+  expect state #hindsight_path
+  expect final true
+}
+
+test "unrevealed start cell renders as start_beacon" {
+  set $is_start = true
+  send classify
+  expect state #start_beacon
+  expect final true
+}
+
+test "revealed finish path cell renders as finish" {
+  set $revealed = true
+  set $is_path = true
+  set $is_finish = true
+  send classify
+  expect state #finish
+  expect final true
+}
+
+prop "seeded classify always valid and final" seed = 151 trials = 100 {
+  gen $h_path in bool
+  gen $h_solid in bool
+  gen $revealed in bool
+  gen $is_start in bool
+  gen $reachable in bool
+  gen $is_path in bool
+  gen $is_finish in bool
+  send classify
+  expect valid
+  expect final true
+}

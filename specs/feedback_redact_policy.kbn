@@ -1,0 +1,51 @@
+@FeedbackRedactPolicy
+  $has_input: bool = false
+  $shift_key: bool = false
+  $is_editable: bool = false
+  $hard_blocked: bool = false
+  $has_redaction: bool = false
+  $truncated: bool = false
+
+  #pending -> intercept [$has_input && !$shift_key && !$is_editable] -> #intercept [final]
+  #pending -> intercept [!$has_input] -> #passthrough [final]
+  #pending -> intercept [$has_input && $shift_key] -> #passthrough [final]
+  #pending -> intercept [$has_input && !$shift_key && $is_editable] -> #passthrough [final]
+
+  #pending -> scrub_gate [$hard_blocked] -> #blocked [final]
+  #pending -> scrub_gate [!$hard_blocked && $has_redaction && $truncated] -> #redacted_truncated [final]
+  #pending -> scrub_gate [!$hard_blocked && $has_redaction && !$truncated] -> #redacted [final]
+  #pending -> scrub_gate [!$hard_blocked && !$has_redaction && $truncated] -> #clean_truncated [final]
+  #pending -> scrub_gate [!$hard_blocked && !$has_redaction && !$truncated] -> #clean [final]
+
+test "non-editable unmodified context menu intercepts" {
+  set $has_input = true
+  send intercept
+  expect state #intercept
+  expect final true
+}
+
+test "shift-click or editable input passes through" {
+  set $has_input = true
+  set $shift_key = true
+  send intercept
+  expect state #passthrough
+  expect final true
+}
+
+test "hard block fails closed ahead of redaction" {
+  set $hard_blocked = true
+  set $has_redaction = true
+  set $truncated = true
+  send scrub_gate
+  expect state #blocked
+  expect final true
+}
+
+prop "seeded scrub_gate always valid and final" seed = 157 trials = 100 {
+  gen $hard_blocked in bool
+  gen $has_redaction in bool
+  gen $truncated in bool
+  send scrub_gate
+  expect valid
+  expect final true
+}

@@ -16,21 +16,30 @@
     return (r < 0 || r >= size || c < 0 || c >= size) ? current : r * size + c;
   }
 
+  function classifyCell(state, idx, reachable, hPath, hSolid) {
+    const f = { h_path: Boolean(hPath), h_solid: Boolean(hSolid), revealed: Boolean(state.revealed[idx]), is_start: idx === state.startIndex, reachable: Boolean(reachable), is_path: state.pathSet.has(idx), is_finish: idx === state.finishIndex };
+    const pol = global.HindsightKobanPolicies?.gridCell;
+    const r = pol?.tryStep(pol.INITIAL_STATE, pol.Event.Classify, { ...pol.defaultContext(), ...f });
+    if (r && r.ok) return r.next;
+    if (f.h_path) return "hindsight_path";
+    if (f.h_solid) return "hindsight_solid";
+    if (!f.revealed) return f.is_start ? "start_beacon" : (f.reachable ? "fog_reachable" : "fog");
+    return !f.is_path ? "void" : (f.is_finish ? "finish" : (f.is_start ? "start_path" : "path"));
+  }
   function cellGlyphAndLabel(state, idx, reachable, mask, hPath, hSolid) {
     const pos = `Row ${Math.floor(idx / state.size) + 1}, Column ${(idx % state.size) + 1}`;
     const walls = ["top", "right", "bottom", "left"].filter(d => mask[d] === "wall");
     const wallNote = walls.length ? `, walls: ${walls.join(" ")}` : "";
-    if (hPath) return { glyph: "∘", label: `${pos}: Hidden path, uncovered in hindsight${wallNote}` };
-    if (hSolid) return { glyph: "", label: `${pos}: Unvisited terrain, uncovered in hindsight` };
-    if (!state.revealed[idx]) {
-      return idx === state.startIndex
-        ? { glyph: "▲", label: `${pos}: Start cell, activate to begin` }
-        : { glyph: reachable ? "•" : "", label: `${pos}: Fog${reachable ? ", reachable" : ""}` };
-    }
-    if (!state.pathSet.has(idx)) return { glyph: "×", label: `${pos}: Void` };
-    if (idx === state.finishIndex) return { glyph: "★", label: `${pos}: Finish reached${wallNote}` };
-    if (idx === state.startIndex) return { glyph: "▲", label: `${pos}: Start path${wallNote}` };
-    return { glyph: "·", label: `${pos}: Path${wallNote}` };
+    const kind = classifyCell(state, idx, reachable, hPath, hSolid);
+    const map = {
+      hindsight_path: { glyph: "∘", label: `${pos}: Hidden path, uncovered in hindsight${wallNote}` },
+      hindsight_solid: { glyph: "", label: `${pos}: Unvisited terrain, uncovered in hindsight` },
+      start_beacon: { glyph: "▲", label: `${pos}: Start cell, activate to begin` },
+      fog_reachable: { glyph: "•", label: `${pos}: Fog, reachable` }, fog: { glyph: "", label: `${pos}: Fog` },
+      void: { glyph: "×", label: `${pos}: Void` }, finish: { glyph: "★", label: `${pos}: Finish reached${wallNote}` },
+      start_path: { glyph: "▲", label: `${pos}: Start path${wallNote}` }, path: { glyph: "·", label: `${pos}: Path${wallNote}` },
+    };
+    return map[kind] || map.fog;
   }
 
   function buildGridNodes(doc, gridEl, size, onSelect, onMove) {
