@@ -83,7 +83,7 @@ test('000 status/index.html, status-page.css, 3-theme AAA contrast & hygiene hol
   assert.ok(html.includes('src="/theme-boot.js?v=1"') && boot.includes('hindsight_theme_v1'));
   assert.ok(html.includes('skip-link') && html.includes('tabindex="-1"'));
   assert.ok(html.includes('id="theme-btn"') && html.includes('id="theme-status"'));
-  assert.ok(idx.includes('href="./status">Status</a>') && sw.includes('req.cache === "no-store"'));
+  assert.ok(idx.includes('href="./status">Status</a>') && /\b(?:e\.request|req)\.cache\s*===\s*["']no-store["']/.test(sw));
 
   const pairs = [
     ['#86efac', '#1a2d22'], ['#fde047', '#2c200d'], ['#fecaca', '#351816'], ['#f4efe6', '#171514'],
