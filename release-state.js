@@ -1,31 +1,29 @@
 /* Release notice validation and local form/scroll preservation helper. */
 (function (global) {
   "use strict";
-
   const RELEASE_STATE_PREFIX = "site_release_state_v1:";
   const RELEASE_ACK_KEY = "site_release_ack_v1";
   const SKIP_TYPES = new Set(["password", "hidden", "file", "submit", "button", "reset", "image"]);
-
+  const stepRel = (ev, f) => { const p = global.HindsightKobanPolicies?.releaseNotice; const r = p?.tryStep(p.INITIAL_STATE, ev, { ...p.defaultContext(), ...f }); return r && r.ok ? r.next : null; };
   function parseReleaseNotice(raw) {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-    if (raw.schema_version !== 1 || typeof raw.release_id !== "string") return null;
-    const id = raw.release_id.trim();
-    if (!id || (raw.state !== "verified" && raw.state !== "rolled_back_to_safe")) return null;
-    return { schema_version: 1, release_id: id, state: raw.state, preserve_client_state: raw.preserve_client_state === true };
+    const is_obj = Boolean(raw && typeof raw === "object" && !Array.isArray(raw));
+    const schema_v1 = Boolean(is_obj && raw.schema_version === 1);
+    const id = is_obj && typeof raw.release_id === "string" ? raw.release_id.trim() : "";
+    const st = stepRel("parse_notice", { is_obj, schema_v1, has_id: Boolean(id), is_verified: Boolean(is_obj && raw.state === "verified"), is_rollback: Boolean(is_obj && raw.state === "rolled_back_to_safe") });
+    if (st ? st === "reject" : (!is_obj || !schema_v1 || !id || (raw.state !== "verified" && raw.state !== "rolled_back_to_safe"))) return null;
+    return { schema_version: 1, release_id: id, state: st || raw.state, preserve_client_state: raw.preserve_client_state === true };
   }
-
   const stateStorageKey = pathname => RELEASE_STATE_PREFIX + (pathname || "/");
   const fieldType = el => String(el.type || (el.getAttribute && el.getAttribute("type")) || "").toLowerCase();
-
   function shouldSkipField(el) {
-    if (!el || typeof el !== "object") return true;
-    const tag = String(el.tagName || "").toUpperCase();
-    if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") return true;
-    if (SKIP_TYPES.has(fieldType(el))) return true;
-    const ac = String((el.getAttribute && el.getAttribute("autocomplete")) || el.autocomplete || "").toLowerCase();
-    if (ac.includes("cc-") || ac.includes("password")) return true;
-    if (el.hasAttribute && el.hasAttribute("data-no-persist")) return true;
-    return Boolean(el.dataset && Object.prototype.hasOwnProperty.call(el.dataset, "noPersist"));
+    const okObj = Boolean(el && typeof el === "object"), tag = okObj ? String(el.tagName || "").toUpperCase() : "";
+    const is_field_tag = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    const not_skip_type = okObj && !SKIP_TYPES.has(fieldType(el));
+    const ac = okObj ? String((el.getAttribute && el.getAttribute("autocomplete")) || el.autocomplete || "").toLowerCase() : "";
+    const not_sensitive_ac = !ac.includes("cc-") && !ac.includes("password");
+    const not_no_persist = okObj && !(el.hasAttribute && el.hasAttribute("data-no-persist")) && !(el.dataset && Object.prototype.hasOwnProperty.call(el.dataset, "noPersist"));
+    const k = stepRel("skip_field", { is_field_tag, not_skip_type, not_sensitive_ac, not_no_persist });
+    return k ? k !== "persist" : !(is_field_tag && not_skip_type && not_sensitive_ac && not_no_persist);
   }
 
   function capturePageState(doc, win) {

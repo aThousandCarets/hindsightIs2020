@@ -13,6 +13,8 @@ import * as fogReveal from "./koban_gen/fog_reveal_fsm.mjs";
 import * as feedbackDom from "./koban_gen/feedback_dom_policy.mjs";
 import * as prefs from "./koban_gen/prefs_policy.mjs";
 import * as gameReveal from "./koban_gen/game_reveal_policy.mjs";
+import * as releaseNotice from "./koban_gen/release_notice_policy.mjs";
+import * as statusSchema from "./koban_gen/status_schema_policy.mjs";
 
 const host = typeof window !== "undefined" ? window : globalThis;
 host.HindsightKobanPolicies = Object.freeze({
@@ -31,4 +33,6 @@ host.HindsightKobanPolicies = Object.freeze({
   feedbackDom,
   prefs,
   gameReveal,
+  releaseNotice,
+  statusSchema,
 });

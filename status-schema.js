@@ -15,12 +15,13 @@
 
   const isRec = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
   const asStr = (v, max = 160) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
-  const asInt = (v, min = 0, max = 9999999999) =>
-    typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : null;
-
+  const asInt = (v, min = 0, max = 9999999999) => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : null;
+  const stepSch = (ev, f) => { const p = global.HindsightKobanPolicies?.statusSchema; const r = p?.tryStep(p.INITIAL_STATE, ev, { ...p.defaultContext(), ...f }); return r && r.ok ? r.next : null; };
   function isJsonResponse(res) {
     const ct = (res && res.headers && res.headers.get("content-type") || "").toLowerCase();
-    return ct.includes("application/json") || ct.includes("+json");
+    const is_app_json = ct.includes("application/json"), is_plus_json = ct.includes("+json");
+    const k = stepSch("check_json_ct", { is_app_json, is_plus_json });
+    return k ? k === "accept" : (is_app_json || is_plus_json);
   }
 
   function boundRawJson(payload, max = MAX_RAW_CHARS) {
@@ -34,7 +35,8 @@
     if (!isRec(raw) || raw.schema_v !== 1) return null;
     const state = asStr(raw.state, 24), headline = asStr(raw.headline, 220), domain = asStr(raw.domain, 120);
     const updated_epoch = asInt(raw.updated_epoch, 1000000000);
-    if (!state || !STATES.has(state) || !headline || updated_epoch === null || !domain) return null;
+    const st = stepSch("check_state", { is_operational: state === "operational", is_degraded: state === "degraded", is_maintenance: state === "maintenance", is_outage: state === "outage" });
+    if (!state || (st ? st === "invalid" : !STATES.has(state)) || !headline || updated_epoch === null || !domain) return null;
     const plane_version = asInt(raw.plane_version, 1, 99) ?? undefined;
     const services_ok = asInt(raw.services_ok, 0, 999) ?? undefined;
     return { schema_v: 1, plane_version, state, headline, updated_epoch, domain, services_ok };
@@ -88,6 +90,9 @@
   }
 
   function formatBucket(bucket) {
+    const k = stepSch("check_bucket", { is_lt1m: bucket === "<1m", is_1_5m: bucket === "1-5m", is_5_15m: bucket === "5-15m", is_gt15m: bucket === ">15m" });
+    const map = { lt_1m: "< 1 min", b_1_5m: "1-5 min", b_5_15m: "5-15 min", gt_15m: "> 15 min", pending_bucket: "Pending" };
+    if (k && map[k]) return map[k];
     if (bucket === "<1m") return "< 1 min"; if (bucket === "1-5m") return "1-5 min";
     if (bucket === "5-15m") return "5-15 min"; if (bucket === ">15m") return "> 15 min";
     return "Pending";
