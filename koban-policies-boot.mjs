@@ -15,6 +15,8 @@ import * as prefs from "./koban_gen/prefs_policy.mjs";
 import * as gameReveal from "./koban_gen/game_reveal_policy.mjs";
 import * as releaseNotice from "./koban_gen/release_notice_policy.mjs";
 import * as statusSchema from "./koban_gen/status_schema_policy.mjs";
+import * as dailyStreak from "./koban_gen/daily_streak_policy.mjs";
+import * as pwaSw from "./koban_gen/pwa_sw_policy.mjs";
 
 const host = typeof window !== "undefined" ? window : globalThis;
 host.HindsightKobanPolicies = Object.freeze({
@@ -35,4 +37,6 @@ host.HindsightKobanPolicies = Object.freeze({
   gameReveal,
   releaseNotice,
   statusSchema,
+  dailyStreak,
+  pwaSw,
 });

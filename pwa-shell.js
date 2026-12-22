@@ -26,13 +26,16 @@
     const syncStatus = (online) => {
       if (!statusEl) return;
       const isOnline = typeof online === "boolean" ? online : !(nav && nav.onLine === false);
-      if (isOnline) {
+      const p = global.HindsightKobanPolicies?.pwaSw;
+      const r = p?.tryStep(p.INITIAL_STATE, p.Event.OnlineSync, { ...p.defaultContext(), is_online: isOnline });
+      const state = r && r.ok ? r.next : (isOnline ? "online" : "offline");
+      if (state === "online") {
         statusEl.hidden = true;
         statusEl.textContent = "";
-        if (statusEl.dataset) statusEl.dataset.state = "online";
+        if (statusEl.dataset) statusEl.dataset.state = state;
       } else {
         statusEl.textContent = OFFLINE_COPY;
-        if (statusEl.dataset) statusEl.dataset.state = "offline";
+        if (statusEl.dataset) statusEl.dataset.state = state;
         statusEl.hidden = false;
       }
     };

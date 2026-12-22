@@ -1,9 +1,9 @@
 /* Local-only Biggest Streak store & UTC daily-streak contract (zero accounts/tracking). */
 (function (global) {
   "use strict";
-
   const STREAK_KEY = "hindsight_biggest_streak_v1", LEGACY_STATS_KEY = "hindsight_stats_v1", PROBE_KEY = "__hindsight_storage_probe__";
   const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const stepStreak = (f) => { const p = global.HindsightKobanPolicies?.dailyStreak; const r = p?.tryStep(p.INITIAL_STATE, p.Event.Advance, { ...p.defaultContext(), ...f }); return r && r.ok ? r.next : null; };
 
   function createMemoryStorage() {
     const map = new Map();
@@ -39,14 +39,15 @@
     const today = parseUtcDayKey(utcDayKey);
     const hasLast = prev.lastDate !== undefined && prev.lastDate !== null && prev.lastDate !== "";
     const last = hasLast ? parseUtcDayKey(prev.lastDate) : null;
-    if (!today) return { currentStreak: cur, bestStreak: best, lastDate: last ? last.iso : null, status: "malformed_date", ok: false };
-    if (hasLast && !last) return { currentStreak: 0, bestStreak: best, lastDate: null, status: "clock_skew", ok: false };
-    if (!last) return { currentStreak: 1, bestStreak: Math.max(best, 1), lastDate: today.iso, status: "started", ok: true };
-    const delta = today.epochDay - last.epochDay;
-    if (delta < 0) return { currentStreak: cur, bestStreak: best, lastDate: last.iso, status: "clock_skew", ok: false };
-    if (delta === 0) { const n = Math.max(1, cur); return { currentStreak: n, bestStreak: Math.max(best, n), lastDate: last.iso, status: "same_day", ok: true }; }
-    const next = delta === 1 ? cur + 1 : 1;
-    return { currentStreak: next, bestStreak: Math.max(best, next), lastDate: today.iso, status: delta === 1 ? "incremented" : "gap_reset", ok: true };
+    const delta = today && last ? today.epochDay - last.epochDay : 0;
+    const st = stepStreak({ valid_today: Boolean(today), has_last: hasLast, valid_last: Boolean(last), delta_neg: Boolean(today && last && delta < 0), delta_zero: Boolean(today && last && delta === 0), delta_one: Boolean(today && last && delta === 1) })
+      || (!today ? "malformed_date" : (hasLast && !last ? "clock_skew" : (!last ? "started" : (delta < 0 ? "clock_skew" : (delta === 0 ? "same_day" : (delta === 1 ? "incremented" : "gap_reset"))))));
+    if (st === "malformed_date") return { currentStreak: cur, bestStreak: best, lastDate: last ? last.iso : null, status: st, ok: false };
+    if (st === "clock_skew") return hasLast && !last ? { currentStreak: 0, bestStreak: best, lastDate: null, status: st, ok: false } : { currentStreak: cur, bestStreak: best, lastDate: last.iso, status: st, ok: false };
+    if (st === "started") return { currentStreak: 1, bestStreak: Math.max(best, 1), lastDate: today.iso, status: st, ok: true };
+    if (st === "same_day") { const n = Math.max(1, cur); return { currentStreak: n, bestStreak: Math.max(best, n), lastDate: last.iso, status: st, ok: true }; }
+    const next = st === "incremented" ? cur + 1 : 1;
+    return { currentStreak: next, bestStreak: Math.max(best, next), lastDate: today.iso, status: st, ok: true };
   }
 
   function probeLocalStorage(win = global) {
