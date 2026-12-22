@@ -1,0 +1,48 @@
+@StatusSchemaPolicy
+  $is_operational: bool = false
+  $is_degraded: bool = false
+  $is_maintenance: bool = false
+  $is_outage: bool = false
+  $is_lt1m: bool = false
+  $is_1_5m: bool = false
+  $is_5_15m: bool = false
+  $is_gt15m: bool = false
+  $is_app_json: bool = false
+  $is_plus_json: bool = false
+
+  #pending -> check_state [$is_operational] -> #operational [final]
+  #pending -> check_state [!$is_operational && $is_degraded] -> #degraded [final]
+  #pending -> check_state [!$is_operational && !$is_degraded && $is_maintenance] -> #maintenance [final]
+  #pending -> check_state [!$is_operational && !$is_degraded && !$is_maintenance && $is_outage] -> #outage [final]
+  #pending -> check_state -> #invalid [final]
+
+  #pending -> check_bucket [$is_lt1m] -> #lt_1m [final]
+  #pending -> check_bucket [!$is_lt1m && $is_1_5m] -> #b_1_5m [final]
+  #pending -> check_bucket [!$is_lt1m && !$is_1_5m && $is_5_15m] -> #b_5_15m [final]
+  #pending -> check_bucket [!$is_lt1m && !$is_1_5m && !$is_5_15m && $is_gt15m] -> #gt_15m [final]
+  #pending -> check_bucket -> #pending_bucket [final]
+
+  #pending -> check_json_ct [$is_app_json] -> #accept [final]
+  #pending -> check_json_ct [!$is_app_json && $is_plus_json] -> #accept [final]
+  #pending -> check_json_ct -> #reject [final]
+
+test "degraded status accepted" {
+  set $is_degraded = true
+  send check_state
+  expect state #degraded
+  expect final true
+}
+
+test "unknown bucket maps to pending_bucket" {
+  send check_bucket
+  expect state #pending_bucket
+  expect final true
+}
+
+prop "seeded check_json_ct always valid and final" seed = 109 trials = 100 {
+  gen $is_app_json in bool
+  gen $is_plus_json in bool
+  send check_json_ct
+  expect valid
+  expect final true
+}

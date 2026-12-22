@@ -1,0 +1,48 @@
+@ReleaseNoticePolicy
+  $is_obj: bool = false
+  $schema_v1: bool = false
+  $has_id: bool = false
+  $is_verified: bool = false
+  $is_rollback: bool = false
+  $is_field_tag: bool = false
+  $not_skip_type: bool = false
+  $not_sensitive_ac: bool = false
+  $not_no_persist: bool = false
+
+  #pending -> parse_notice [$is_obj && $schema_v1 && $has_id && $is_verified] -> #verified [final]
+  #pending -> parse_notice [$is_obj && $schema_v1 && $has_id && !$is_verified && $is_rollback] -> #rolled_back_to_safe [final]
+  #pending -> parse_notice -> #reject [final]
+
+  #pending -> skip_field [$is_field_tag && $not_skip_type && $not_sensitive_ac && $not_no_persist] -> #persist [final]
+  #pending -> skip_field -> #skip [final]
+
+test "verified notice parses cleanly" {
+  set $is_obj = true
+  set $schema_v1 = true
+  set $has_id = true
+  set $is_verified = true
+  send parse_notice
+  expect state #verified
+  expect final true
+}
+
+test "sensitive field is skipped" {
+  set $is_field_tag = true
+  set $not_skip_type = true
+  set $not_sensitive_ac = false
+  set $not_no_persist = true
+  send skip_field
+  expect state #skip
+  expect final true
+}
+
+prop "seeded parse_notice always valid and final" seed = 107 trials = 100 {
+  gen $is_obj in bool
+  gen $schema_v1 in bool
+  gen $has_id in bool
+  gen $is_verified in bool
+  gen $is_rollback in bool
+  send parse_notice
+  expect valid
+  expect final true
+}
