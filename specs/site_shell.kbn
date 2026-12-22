@@ -1,0 +1,11 @@
+@HindsightSite
+  $site_title: str = "Hindsight is 2020"
+  $site_desc: str = "Hindsight is 2020 — compiled by Koban."
+  $theme: str = "warm-basalt"
+  $routes: str = "/|Play,/archive|Archive"
+  $view_play: str = "Daily puzzle and live board."
+  $view_archive: str = "Past editions and scores."
+  #Play -> go_archive -> #Archive
+  #Play -> go_play -> #Play
+  #Archive -> go_play -> #Play
+  #Archive -> go_archive -> #Archive

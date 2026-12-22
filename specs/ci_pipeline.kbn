@@ -1,0 +1,13 @@
+@HindsightCi
+  $repo_slug: str = "000-hindsight-is-2020"
+  $pages_project: str = "hindsight-is-2020"
+  $pages_project_dev: str = "hindsight-is-2020"
+  $prod_url: str = "https://hindsightis2020.us"
+  $html_marker: str = "<title>Hindsight is 2020</title>"
+  $build_cmd: str = "mkdir -p dist && cp -R index.html assets styles scripts minted dist/ 2>/dev/null || true"
+  $test_cmd: str = "node --test tests/*.test.mjs"
+  $workflow_file: str = "ci-and-deploy.yml"
+  #DevLocal -> push_dev -> #DevCi
+  #DevLocal -> push_main -> #DevLocal
+  #DevCi -> push_dev -> #DevCi
+  #DevCi -> push_main -> #ProdDeploy [final]

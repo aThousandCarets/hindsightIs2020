@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Hindsight is 2020 — compiled by Koban.">
+  <title>Hindsight is 2020</title>
+  <link rel="stylesheet" href="hindsight_site.css">
+</head>
+<body>
+  <main data-kbn-machine="HindsightSite" data-kbn-state="Play" data-kbn-theme="warm-basalt">
+    <nav data-kbn-nav aria-label="Primary">
+      <a href="/">Play</a>
+      <a href="/archive">Archive</a>
+    </nav>
+    <header>
+      <h1>Hindsight is 2020</h1>
+      <p>Hindsight is 2020 — compiled by Koban.</p>
+    </header>
+    <p id="kbn-status" aria-live="polite">State: Play</p>
+    <div role="group" aria-label="Events">
+      <button type="button" data-kbn-event="0" data-kbn-event-name="go_archive">go_archive</button>
+      <button type="button" data-kbn-event="1" data-kbn-event-name="go_play">go_play</button>
+    </div>
+    <section data-kbn-view="0" data-kbn-state-name="Play">
+      <h2>Play</h2>
+      <p>Daily puzzle and live board.</p>
+    </section>
+    <section data-kbn-view="1" data-kbn-state-name="Archive" hidden aria-hidden="true">
+      <h2>Archive</h2>
+      <p>Past editions and scores.</p>
+    </section>
+  </main>
+  <script src="hindsight_site.boot.js" defer></script>
+</body>
+</html>
