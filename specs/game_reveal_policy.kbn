@@ -1,0 +1,50 @@
+@GameRevealPolicy
+  $can_reveal: bool = false
+  $is_path: bool = false
+  $is_finish: bool = false
+  $has_special: bool = false
+  $on_outer: bool = false
+  $nb_revealed: bool = false
+  $nb_path: bool = false
+  $moves_lt_par: bool = false
+  $moves_eq_par: bool = false
+
+  #pending -> reveal [!$can_reveal] -> #blocked [final]
+  #pending -> reveal [$can_reveal && $is_path && $is_finish] -> #win [final]
+  #pending -> reveal [$can_reveal && $is_path && !$is_finish] -> #path [final]
+  #pending -> reveal [$can_reveal && !$is_path] -> #void [final]
+
+  #pending -> wall_edge [$has_special] -> #special [final]
+  #pending -> wall_edge [!$has_special && $on_outer] -> #wall [final]
+  #pending -> wall_edge [!$has_special && !$on_outer && !$nb_path && $nb_revealed] -> #wall [final]
+  #pending -> wall_edge -> #none [final]
+
+  #pending -> par_eval [$moves_lt_par] -> #under [final]
+  #pending -> par_eval [!$moves_lt_par && $moves_eq_par] -> #on [final]
+  #pending -> par_eval -> #over [final]
+
+test "reveal finish path wins" {
+  set $can_reveal = true
+  set $is_path = true
+  set $is_finish = true
+  send reveal
+  expect state #win
+  expect final true
+}
+
+test "revealed void neighbor forms wall" {
+  set $nb_revealed = true
+  set $nb_path = false
+  send wall_edge
+  expect state #wall
+  expect final true
+}
+
+prop "seeded reveal always valid and final" seed = 97 trials = 100 {
+  gen $can_reveal in bool
+  gen $is_path in bool
+  gen $is_finish in bool
+  send reveal
+  expect valid
+  expect final true
+}

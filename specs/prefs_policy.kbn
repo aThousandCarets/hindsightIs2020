@@ -1,0 +1,48 @@
+@PrefsPolicy
+  $reduced: bool = false
+  $has_vibrate: bool = false
+  $is_win: bool = false
+  $is_void: bool = false
+  $is_path: bool = false
+
+  #basalt -> cycle -> #oled
+  #oled -> cycle -> #linen
+  #linen -> cycle -> #basalt
+  #oled -> haptic -> ~disable
+  #linen -> haptic -> ~disable
+
+  #basalt -> haptic [$reduced] -> #suppressed [final]
+  #basalt -> haptic [!$reduced && !$has_vibrate] -> #suppressed [final]
+  #basalt -> haptic [!$reduced && $has_vibrate && $is_win] -> #vibrate_win [final]
+  #basalt -> haptic [!$reduced && $has_vibrate && !$is_win && $is_void] -> #vibrate_void [final]
+  #basalt -> haptic [!$reduced && $has_vibrate && !$is_win && !$is_void && $is_path] -> #vibrate_path [final]
+  #basalt -> haptic -> #none [final]
+
+test "cycle rotates basalt -> oled -> linen -> basalt" {
+  send cycle
+  expect state #oled
+  send cycle
+  expect state #linen
+  send cycle
+  expect state #basalt
+}
+
+test "reduced motion suppresses win haptic" {
+  set $reduced = true
+  set $has_vibrate = true
+  set $is_win = true
+  send haptic
+  expect state #suppressed
+  expect final true
+}
+
+prop "seeded haptic always valid and final" seed = 89 trials = 100 {
+  gen $reduced in bool
+  gen $has_vibrate in bool
+  gen $is_win in bool
+  gen $is_void in bool
+  gen $is_path in bool
+  send haptic
+  expect valid
+  expect final true
+}
