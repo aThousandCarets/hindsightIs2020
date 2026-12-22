@@ -1,0 +1,48 @@
+@PwaSwPolicy
+  $is_online: bool = true
+  $ok_200_basic: bool = false
+  $no_set_cookie: bool = false
+  $cc_ok: bool = false
+  $vary_ok: bool = false
+  $not_no_store: bool = true
+  $is_get: bool = true
+  $no_auth: bool = true
+  $same_origin: bool = true
+  $no_query: bool = true
+  $not_denied: bool = true
+  $is_navigate: bool = false
+
+  #pending -> online_sync [$is_online] -> #online [final]
+  #pending -> online_sync [!$is_online] -> #offline [final]
+
+  #pending -> cache_check [$ok_200_basic && $no_set_cookie && $cc_ok && $vary_ok] -> #cacheable [final]
+  #pending -> cache_check -> #reject [final]
+
+  #pending -> fetch_route [$not_no_store && $is_get && $no_auth && $same_origin && $no_query && $not_denied && $is_navigate] -> #nav_net_first [final]
+  #pending -> fetch_route [$not_no_store && $is_get && $no_auth && $same_origin && $no_query && $not_denied && !$is_navigate] -> #net_with_cache_fallback [final]
+  #pending -> fetch_route -> #bypass [final]
+
+test "offline state flips pill offline" {
+  set $is_online = false
+  send online_sync
+  expect state #offline
+  expect final true
+}
+
+test "no_store bypasses service worker fetch" {
+  set $not_no_store = false
+  set $is_navigate = true
+  send fetch_route
+  expect state #bypass
+  expect final true
+}
+
+prop "seeded cache_check always valid and final" seed = 127 trials = 100 {
+  gen $ok_200_basic in bool
+  gen $no_set_cookie in bool
+  gen $cc_ok in bool
+  gen $vary_ok in bool
+  send cache_check
+  expect valid
+  expect final true
+}

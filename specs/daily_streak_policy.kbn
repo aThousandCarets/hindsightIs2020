@@ -1,0 +1,52 @@
+@DailyStreakPolicy
+  $valid_today: bool = false
+  $has_last: bool = false
+  $valid_last: bool = false
+  $delta_neg: bool = false
+  $delta_zero: bool = false
+  $delta_one: bool = false
+
+  #pending -> advance [!$valid_today] -> #malformed_date [final]
+  #pending -> advance [$valid_today && $has_last && !$valid_last] -> #clock_skew [final]
+  #pending -> advance [$valid_today && !$has_last] -> #started [final]
+  #pending -> advance [$valid_today && $has_last && $valid_last && $delta_neg] -> #clock_skew [final]
+  #pending -> advance [$valid_today && $has_last && $valid_last && !$delta_neg && $delta_zero] -> #same_day [final]
+  #pending -> advance [$valid_today && $has_last && $valid_last && !$delta_neg && !$delta_zero && $delta_one] -> #incremented [final]
+  #pending -> advance [$valid_today && $has_last && $valid_last && !$delta_neg && !$delta_zero && !$delta_one] -> #gap_reset [final]
+
+test "malformed today fails closed" {
+  send advance
+  expect state #malformed_date
+  expect final true
+}
+
+test "consecutive day increments streak" {
+  set $valid_today = true
+  set $has_last = true
+  set $valid_last = true
+  set $delta_one = true
+  send advance
+  expect state #incremented
+  expect final true
+}
+
+test "skipped day resets current streak" {
+  set $valid_today = true
+  set $has_last = true
+  set $valid_last = true
+  send advance
+  expect state #gap_reset
+  expect final true
+}
+
+prop "seeded advance always valid and final" seed = 113 trials = 100 {
+  gen $valid_today in bool
+  gen $has_last in bool
+  gen $valid_last in bool
+  gen $delta_neg in bool
+  gen $delta_zero in bool
+  gen $delta_one in bool
+  send advance
+  expect valid
+  expect final true
+}
