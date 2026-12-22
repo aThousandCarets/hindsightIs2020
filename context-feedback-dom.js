@@ -2,17 +2,26 @@
 (function (global) {
   "use strict";
 
+  const stepDom = (ev, f) => {
+    const p = global.HindsightKobanPolicies?.feedbackDom;
+    const r = p?.tryStep(p.INITIAL_STATE, ev, { ...p.defaultContext(), ...f });
+    return r && r.ok ? r.next : null;
+  };
+
   function mk(doc, tag, cls, attrs, text) {
     const el = doc.createElement(tag);
-    if (cls) el.className = cls;
+    const kind = stepDom("node_props", { has_cls: Boolean(cls), has_text: text !== undefined });
+    if (kind ? (kind === "cls_and_text" || kind === "cls_only") : Boolean(cls)) el.className = cls;
     if (attrs) for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-    if (text !== undefined) el.textContent = text;
+    if (kind ? (kind === "cls_and_text" || kind === "text_only") : (text !== undefined)) el.textContent = text;
     return el;
   }
 
   function buildPopoverDom(doc, submitMod, siteId) {
-    const relayStr = submitMod.PUBLIC_FEEDBACK_RELAY_ENABLED ? "true" : "false";
-    const root = mk(doc, "div", "", { id: "atc-context-feedback", "data-fb": "root", "data-site": siteId || "000", "data-relay-enabled": relayStr });
+    const rk = stepDom("root_attrs", { relay_enabled: Boolean(submitMod.PUBLIC_FEEDBACK_RELAY_ENABLED), has_site: Boolean(siteId) });
+    const relayStr = (rk ? rk.startsWith("relay_on_") : Boolean(submitMod.PUBLIC_FEEDBACK_RELAY_ENABLED)) ? "true" : "false";
+    const resolvedSite = (rk ? rk.endsWith("_custom") : Boolean(siteId)) ? siteId : "000";
+    const root = mk(doc, "div", "", { id: "atc-context-feedback", "data-fb": "root", "data-site": resolvedSite, "data-relay-enabled": relayStr });
     const pin = mk(doc, "div", "atc-fb-pin", { "data-fb": "pin", "aria-hidden": "true" });
     const popover = mk(doc, "div", "atc-fb-popover", { "data-fb": "popover", role: "dialog", "aria-label": "Share page feedback" });
     pin.hidden = true; popover.hidden = true;

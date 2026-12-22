@@ -1,0 +1,45 @@
+@FeedbackDomPolicy
+  $relay_enabled: bool = false
+  $has_site: bool = false
+  $has_cls: bool = false
+  $has_text: bool = false
+
+  #pending -> root_attrs [$relay_enabled && $has_site] -> #relay_on_custom [final]
+  #pending -> root_attrs [$relay_enabled && !$has_site] -> #relay_on_default [final]
+  #pending -> root_attrs [!$relay_enabled && $has_site] -> #relay_off_custom [final]
+  #pending -> root_attrs [!$relay_enabled && !$has_site] -> #relay_off_default [final]
+
+  #pending -> node_props [$has_cls && $has_text] -> #cls_and_text [final]
+  #pending -> node_props [$has_cls && !$has_text] -> #cls_only [final]
+  #pending -> node_props [!$has_cls && $has_text] -> #text_only [final]
+  #pending -> node_props [!$has_cls && !$has_text] -> #bare [final]
+
+test "relay enabled with custom site resolves relay_on_custom" {
+  set $relay_enabled = true
+  set $has_site = true
+  send root_attrs
+  expect state #relay_on_custom
+  expect final true
+}
+
+test "relay disabled without site resolves relay_off_default" {
+  send root_attrs
+  expect state #relay_off_default
+  expect final true
+}
+
+test "node with class and text populates both" {
+  set $has_cls = true
+  set $has_text = true
+  send node_props
+  expect state #cls_and_text
+  expect final true
+}
+
+prop "seeded root_attrs always valid and final" seed = 181 trials = 100 {
+  gen $relay_enabled in bool
+  gen $has_site in bool
+  send root_attrs
+  expect valid
+  expect final true
+}
