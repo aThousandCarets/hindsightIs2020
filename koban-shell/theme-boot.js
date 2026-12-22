@@ -1,1 +1,1 @@
-(()=>{try{const k='hindsight.theme';const t=localStorage.getItem(k);if(t)document.documentElement.dataset.theme=t;}catch{void 0;}})();
+(()=>{try{const k="hindsight_theme_v1";const t=localStorage.getItem(k);const v=(["warm-basalt","black-label","sunlit-linen"].includes(t)?t:'');if(v)document.documentElement.dataset.theme=v;}catch{void 0;}})();
