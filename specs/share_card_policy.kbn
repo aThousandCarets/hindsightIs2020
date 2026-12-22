@@ -1,0 +1,49 @@
+@ShareCardPolicy
+  $is_path: bool = false
+  $is_void: bool = false
+  $is_win: bool = false
+  $is_practice: bool = false
+  $has_biggest: bool = false
+  $is_new_record: bool = false
+
+  #pending -> symbol [$is_path] -> #tile_path [final]
+  #pending -> symbol [!$is_path && $is_void] -> #tile_void [final]
+  #pending -> symbol [!$is_path && !$is_void && $is_win] -> #tile_win [final]
+  #pending -> symbol [!$is_path && !$is_void && !$is_win] -> #tile_other [final]
+
+  #pending -> card_meta [$is_practice && $has_biggest && $is_new_record] -> #practice_record [final]
+  #pending -> card_meta [$is_practice && $has_biggest && !$is_new_record] -> #practice_biggest [final]
+  #pending -> card_meta [$is_practice && !$has_biggest] -> #practice_plain [final]
+  #pending -> card_meta [!$is_practice && $has_biggest && $is_new_record] -> #daily_record [final]
+  #pending -> card_meta [!$is_practice && $has_biggest && !$is_new_record] -> #daily_biggest [final]
+  #pending -> card_meta [!$is_practice && !$has_biggest] -> #daily_plain [final]
+
+test "win tile maps to tile_win" {
+  set $is_win = true
+  send symbol
+  expect state #tile_win
+  expect final true
+}
+
+test "unknown tile maps to tile_other" {
+  send symbol
+  expect state #tile_other
+  expect final true
+}
+
+test "daily record requires biggest greater than zero" {
+  set $has_biggest = true
+  set $is_new_record = true
+  send card_meta
+  expect state #daily_record
+  expect final true
+}
+
+prop "seeded card_meta always valid and final" seed = 149 trials = 100 {
+  gen $is_practice in bool
+  gen $has_biggest in bool
+  gen $is_new_record in bool
+  send card_meta
+  expect valid
+  expect final true
+}

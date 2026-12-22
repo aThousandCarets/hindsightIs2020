@@ -4,10 +4,22 @@
 
   const SITE_HOST = "hindsightis2020.us";
   const SYMBOLS = { path: "🟩", void: "⬛", win: "👑" };
+  const TILE_MAP = { tile_path: "🟩", tile_void: "⬛", tile_win: "👑", tile_other: "⬜" };
+  function stepCard(event, fields) {
+    const pol = global.HindsightKobanPolicies?.shareCard;
+    if (pol) {
+      const r = pol.tryStep(pol.INITIAL_STATE, event, { ...pol.defaultContext(), ...fields });
+      if (r && r.ok) return r.next;
+    }
+    return null;
+  }
 
   function buildTrailStrip(history) {
     const seq = Array.isArray(history) ? history : [];
-    const tokens = seq.map(item => SYMBOLS[item] || "⬜");
+    const tokens = seq.map(item => {
+      const k = stepCard("symbol", { is_path: item === "path", is_void: item === "void", is_win: item === "win" });
+      return k ? (TILE_MAP[k] || "⬜") : (SYMBOLS[item] || "⬜");
+    });
     const rows = [];
     for (let i = 0; i < tokens.length; i += 10) {
       rows.push(tokens.slice(i, i + 10).join(""));
@@ -22,18 +34,17 @@
   function buildShareCard(state, meta = {}) {
     const s = state && typeof state === "object" ? state : {};
     const m = meta && typeof meta === "object" ? meta : {};
-    const mode = m.mode === "practice" ? "Practice" : `Daily ${m.dateKey || "UTC"}`;
-    const size = toNonNegInt(s.size) || 5;
-    const gridLabel = `${size}×${size}`;
+    const size = toNonNegInt(s.size) || 5, gridLabel = `${size}×${size}`;
+    const moves = toNonNegInt(s.moves), par = toNonNegInt(s.par), voidHits = toNonNegInt(s.voidHits);
+    const runBest = toNonNegInt(s.bestStreak), biggest = Math.max(runBest, toNonNegInt(m.biggestStreak));
+    const is_practice = m.mode === "practice", has_biggest = biggest > 0, is_new_record = Boolean(m.isNewRecord);
+    const metaKind = stepCard("card_meta", { is_practice, has_biggest, is_new_record })
+      || ((is_practice ? "practice" : "daily") + (has_biggest ? (is_new_record ? "_record" : "_biggest") : "_plain"));
+    const mode = metaKind.startsWith("practice_") ? "Practice" : `Daily ${m.dateKey || "UTC"}`;
     const header = `Hindsight is 2020 · ${mode} · ${gridLabel}`;
-    const moves = toNonNegInt(s.moves);
-    const par = toNonNegInt(s.par);
-    const voidHits = toNonNegInt(s.voidHits);
-    const runBest = toNonNegInt(s.bestStreak);
-    const biggest = Math.max(runBest, toNonNegInt(m.biggestStreak));
     const stats = `Moves: ${moves}/${par} · Best Streak: ${runBest} · Voids: ${voidHits}`;
-    const recordTag = m.isNewRecord && biggest > 0 ? " (New Record!)" : "";
-    const biggestLine = biggest > 0 ? `Biggest Streak: ${biggest}${recordTag}` : "";
+    const recordTag = metaKind.endsWith("_record") ? " (New Record!)" : "";
+    const biggestLine = metaKind.endsWith("_plain") ? "" : `Biggest Streak: ${biggest}${recordTag}`;
     const strip = buildTrailStrip(s.history);
     return [header, stats, biggestLine, strip, SITE_HOST].filter(Boolean).join("\n");
   }

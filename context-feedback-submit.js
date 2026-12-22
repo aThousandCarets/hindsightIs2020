@@ -22,6 +22,22 @@
     return bytes;
   }
 
+  const HTTP_REPLIES = {
+    sent: { ok: true, kind: "sent", message: "Feedback sent — thank you!" },
+    rate_limited: { ok: false, kind: "rate_limited", message: "Too many quick sends — please wait a moment or click Copy Clean Note." },
+    too_large: { ok: false, kind: "too_large", message: "Feedback exceeds the size limit — shorten your note or click Copy Clean Note." },
+    bad_request: { ok: false, kind: "bad_request", message: "Could not verify message format — please edit your note or click Copy Clean Note." },
+    unavailable: { ok: false, kind: "unavailable", message: "Feedback relay unavailable right now — your draft is safe. Retry or click Copy Clean Note." },
+  };
+  function stepSubmit(event, fields) {
+    const pol = global.HindsightKobanPolicies?.feedbackSubmit;
+    if (pol) {
+      const r = pol.tryStep(pol.INITIAL_STATE, event, { ...pol.defaultContext(), ...fields });
+      if (r && r.ok) return r.next;
+    }
+    return null;
+  }
+
   function buildSubmissionPayload(redact, input) {
     const anchor = input.anchor || { route: "/", selector: "body", xPct: 0, yPct: 0, rawSnippet: "" };
     const route = redact.normalizeRoute(anchor.route || "/");
@@ -30,10 +46,13 @@
     const snippet = redact.scrubTextFailClosed(anchor.rawSnippet || "", 280, false);
     const note = redact.scrubTextFailClosed(redact.stripForbiddenChars(input.rawNote || ""), 1000, false);
     const reply = redact.scrubReplyToFailClosed(input.replyOpen ? (input.replyTo || "") : "", 120);
-    if (chip.blocked || snippet.blocked || note.blocked || reply.blocked) {
+    const any_blocked = Boolean(chip.blocked || snippet.blocked || note.blocked || reply.blocked);
+    const note_empty = note.text.trim().length < 1;
+    const pre = stepSubmit("validate", { any_blocked, note_empty, over_limit: false }) || (any_blocked ? "blocked" : (note_empty ? "empty_note" : "ready"));
+    if (pre === "blocked") {
       return { ok: false, reason: "blocked", message: "Sensitive token pattern detected — edit or remove it before copying or sending." };
     }
-    if (note.text.trim().length < 1) {
+    if (pre === "empty_note") {
       return { ok: false, reason: "empty_note", message: "Please add a brief note before sending, or use Copy Clean Note." };
     }
     const payload = {
@@ -41,7 +60,9 @@
       note: note.text, reply_to: reply.text, hp_field: redact.stripForbiddenChars(input.hpField || ""),
     };
     const body = JSON.stringify(payload);
-    if (utf8ByteLength(body) > MAX_PAYLOAD_BYTES) {
+    const over_limit = utf8ByteLength(body) > MAX_PAYLOAD_BYTES;
+    const sized = stepSubmit("validate", { any_blocked: false, note_empty: false, over_limit }) || (over_limit ? "too_large" : "ready");
+    if (sized === "too_large") {
       return { ok: false, reason: "too_large", message: "Your note exceeds the 2KB direct-send limit — please shorten it or click Copy Clean Note." };
     }
     return { ok: true, payload, body };
@@ -60,11 +81,11 @@
       const res = await fetchFn(opts.endpoint || FEEDBACK_ENDPOINT, {
         method: "POST", headers: { "Content-Type": "application/json" }, body, ...(ctrl ? { signal: ctrl.signal } : {}),
       });
-      if (res.status === 202 || res.ok) return { ok: true, kind: "sent", message: "Feedback sent — thank you!" };
-      if (res.status === 429) return { ok: false, kind: "rate_limited", message: "Too many quick sends — please wait a moment or click Copy Clean Note." };
-      if (res.status === 413) return { ok: false, kind: "too_large", message: "Feedback exceeds the size limit — shorten your note or click Copy Clean Note." };
-      if (res.status === 400 || res.status === 415) return { ok: false, kind: "bad_request", message: "Could not verify message format — please edit your note or click Copy Clean Note." };
-      return { ok: false, kind: "unavailable", message: "Feedback relay unavailable right now — your draft is safe. Retry or click Copy Clean Note." };
+      const ok_status = res.status === 202 || Boolean(res.ok), is_429 = res.status === 429;
+      const is_413 = res.status === 413, is_bad_req = res.status === 400 || res.status === 415;
+      const kind = stepSubmit("classify_http", { ok_status, is_429, is_413, is_bad_req })
+        || (ok_status ? "sent" : (is_429 ? "rate_limited" : (is_413 ? "too_large" : (is_bad_req ? "bad_request" : "unavailable"))));
+      return { ...(HTTP_REPLIES[kind] || HTTP_REPLIES.unavailable) };
     } catch (err) {
       const isAbort = Boolean(err && typeof err === "object" && err.name === "AbortError");
       return isAbort
