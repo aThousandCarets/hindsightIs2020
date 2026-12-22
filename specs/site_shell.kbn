@@ -1,8 +1,11 @@
 @HindsightSite
   $site_title: str = "Hindsight is 2020"
-  $site_desc: str = "Hindsight is 2020 — compiled by Koban."
+  $site_desc: str = "Uncover the hidden winding path from bottom Start to top Finish in this daily fog-of-war maze puzzle."
   $theme: str = "warm-basalt"
   $themes: str = "warm-basalt,black-label,sunlit-linen"
+  $theme_color: str = "#171514"
+  $bg_color: str = "#171514"
+  $theme_storage_key: str = "hindsight_theme_v1"
   $shell_modules: str = "pwa,offline,status,theme-boot"
   $persist_key: str = "hindsight.state.v1"
   $short_name: str = "Hindsight"
