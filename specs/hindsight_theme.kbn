@@ -1,0 +1,4 @@
+@hindsight_theme
+#basalt -> toggle -> #oled
+#oled -> toggle -> #linen
+#linen -> toggle -> #basalt

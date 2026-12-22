@@ -1,0 +1,7 @@
+@hindsight_game
+#ready -> step -> #playing
+#playing -> step -> #won
+#won -> step -> #ready
+#ready -> reset -> #ready
+#playing -> reset -> #ready
+#won -> reset -> #ready
