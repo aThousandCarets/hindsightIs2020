@@ -125,9 +125,12 @@ test("manifest.webmanifest, offline.html, and _headers meet Ring-3, a11y, and ca
   assert.equal(manifest.icons.length, 3);
 
   const offline = readRepo("offline.html");
+  const offlineCss = readRepo("offline.css");
   assert.equal(/<script\b/i.test(offline), false, "offline.html must contain zero <script> tags");
+  assert.equal(/<style\b/i.test(offline), false, "offline.html must externalize <style> for strict CSP");
+  assert.ok(offline.includes('<link rel="stylesheet" href="./offline.css?v=1">'));
   assert.ok(offline.includes('<a class="btn" href="/">Try Again</a>'));
-  assert.match(offline, /min-height:\s*44px/);
+  assert.match(offlineCss, /min-height:\s*44px/);
   assert.ok(offline.includes("© 2026 aThousandCarets, LLC. All rights reserved."));
   assert.ok(ratio("#f4efe6", "#171514") >= 7.0);
   assert.ok(ratio("#c2b8aa", "#171514") >= 7.0);

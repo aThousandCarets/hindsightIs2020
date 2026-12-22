@@ -73,12 +73,15 @@ test('000 status-client renders honest offline fallback, theme toggle, and zero 
 
 test('000 status/index.html, status-page.css, 3-theme AAA contrast & hygiene hold', () => {
   const html = readFileSync(new URL('../status/index.html', import.meta.url), 'utf8');
+  const boot = readFileSync(new URL('../theme-boot.js', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../status-page.css', import.meta.url), 'utf8');
   const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 
   assert.ok(Buffer.byteLength(html, 'utf8') >= 200);
-  assert.ok(html.includes('hindsight_theme_v1') && html.includes('skip-link') && html.includes('tabindex="-1"'));
+  assert.equal(/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), false, 'status/index.html must avoid inline <script>');
+  assert.ok(html.includes('src="/theme-boot.js?v=1"') && boot.includes('hindsight_theme_v1'));
+  assert.ok(html.includes('skip-link') && html.includes('tabindex="-1"'));
   assert.ok(html.includes('id="theme-btn"') && html.includes('id="theme-status"'));
   assert.ok(idx.includes('href="./status">Status</a>') && sw.includes('req.cache === "no-store"'));
 
