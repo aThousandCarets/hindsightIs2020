@@ -2,15 +2,20 @@
 (function (global) {
   "use strict";
 
-  const DEFAULT_LABELS = {
-    idle: "Copy Share Card",
-    copied: "✓ Copied!",
-    fallback: "Select & Copy Below",
-  };
-
+  const DEFAULT_LABELS = { idle: "Copy Share Card", copied: "✓ Copied!", fallback: "Select & Copy Below" };
   const DEFAULT_MESSAGES = {
     copied: "Spoiler-free summary copied to clipboard.",
     fallback: "Clipboard unavailable — copy the spoiler-free summary below.",
+  };
+  const stepCopy = (state, event, isCurrent = true) => {
+    const fsm = global.HindsightKobanPolicies?.shareCopy;
+    if (fsm) {
+      const r = fsm.tryStep(state, event, { ...fsm.defaultContext(), is_current: Boolean(isCurrent) });
+      if (r && r.ok) return r.next;
+    }
+    if (event === "reset") return "idle";
+    if (!isCurrent) return state;
+    return event === "timeout" ? (state === "copied" ? "idle" : state) : (event === "trigger_ok" ? "copied" : "fallback");
   };
 
   function createShareCopyButton(opts = {}) {
@@ -28,16 +33,13 @@
     const labels = { ...DEFAULT_LABELS, ...(opts.labels || {}) };
     const messages = { ...DEFAULT_MESSAGES, ...(opts.messages || {}) };
 
-    let copyState = "idle";
-    let timerId = null;
-    let opSeq = 0;
+    let copyState = global.HindsightKobanPolicies?.shareCopy?.INITIAL_STATE || "idle";
+    let timerId = null, opSeq = 0;
 
     const clearTimer = () => {
-      if (timerId === null) return;
-      if (typeof win.clearTimeout === "function") win.clearTimeout(timerId);
+      if (timerId !== null && typeof win.clearTimeout === "function") win.clearTimeout(timerId);
       timerId = null;
     };
-
     const setButtonState = nextState => {
       copyState = nextState;
       if (!button) return;
@@ -45,22 +47,16 @@
       button.setAttribute?.("data-copy-state", nextState);
       button.textContent = labels[nextState] || labels.idle;
     };
-
-    const hideFallback = () => {
-      if (fallbackBox) fallbackBox.hidden = true;
-      if (fallbackText) fallbackText.value = "";
-    };
-
+    const hideFallback = () => { if (fallbackBox) fallbackBox.hidden = true; if (fallbackText) fallbackText.value = ""; };
     const reset = () => {
       opSeq += 1;
       clearTimer();
-      setButtonState("idle");
+      setButtonState(stepCopy(copyState, "reset", true));
       hideFallback();
       if (statusEl) statusEl.textContent = "";
     };
-
-    const showFallback = text => {
-      setButtonState("fallback");
+    const showFallback = (text, nextState) => {
+      setButtonState(nextState);
       if (statusEl) statusEl.textContent = messages.fallback;
       if (fallbackBox) fallbackBox.hidden = false;
       if (fallbackText) {
@@ -78,21 +74,20 @@
       const text = String(getText() || "");
       let ok = false;
       try { ok = Boolean(await copyFn(text, win && win.navigator, doc)); } catch { ok = false; }
-      if (seq !== opSeq) return { ok: false, state: copyState, text, stale: true };
+      const isCurrent = seq === opSeq;
+      const nextState = stepCopy(copyState, ok ? "trigger_ok" : "trigger_fail", isCurrent);
+      if (!isCurrent) return { ok: false, state: nextState, text, stale: true };
       if (ok) {
         hideFallback();
-        setButtonState("copied");
+        setButtonState(nextState);
         if (statusEl) statusEl.textContent = messages.copied;
         if (resetMs > 0 && typeof win.setTimeout === "function") {
-          timerId = win.setTimeout(() => {
-            timerId = null;
-            if (seq === opSeq) setButtonState("idle");
-          }, resetMs);
+          timerId = win.setTimeout(() => { timerId = null; setButtonState(stepCopy(copyState, "timeout", seq === opSeq)); }, resetMs);
         }
-        return { ok: true, state: "copied", text };
+        return { ok: true, state: nextState, text };
       }
-      showFallback(text);
-      return { ok: false, state: "fallback", text };
+      showFallback(text, nextState);
+      return { ok: false, state: nextState, text };
     }
 
     setButtonState("idle");

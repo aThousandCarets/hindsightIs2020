@@ -7,19 +7,26 @@
   const VERIFIED_COPY = "A fresh update is ready — reload when you're ready.";
   const ROLLBACK_COPY = "We noticed a hiccup with the latest update and already restored the stable version. Your work is saved — reload when you're ready.";
 
+  function classifyBanner(notice, baselineId, dismissedIds) {
+    const has_notice = Boolean(notice), is_dismissed = Boolean(has_notice && dismissedIds?.has(notice.release_id));
+    const is_rollback = Boolean(has_notice && notice.state === "rolled_back_to_safe");
+    const preserve_state = Boolean(has_notice && notice.preserve_client_state === true);
+    const is_verified = Boolean(has_notice && notice.state === "verified");
+    const has_baseline = baselineId !== null, id_changed = Boolean(has_notice && has_baseline && notice.release_id !== baselineId);
+    const pol = global.HindsightKobanPolicies?.releaseBanner;
+    if (pol) {
+      const r = pol.tryStep(pol.INITIAL_STATE, pol.Event.Select, { ...pol.defaultContext(), has_notice, is_dismissed, is_rollback, preserve_state, is_verified, has_baseline, id_changed });
+      if (r && r.ok) return r.next;
+    }
+    if (!has_notice || is_dismissed) return "none";
+    return is_rollback ? (preserve_state ? "rollback" : "none") : (is_verified && has_baseline && id_changed ? "verified" : "none");
+  }
   function selectBannerSpec(notice, baselineId, dismissedIds) {
-    if (!notice || dismissedIds?.has(notice.release_id)) return null;
-    if (notice.state === "rolled_back_to_safe") {
-      return notice.preserve_client_state === true
-        ? { kind: "rollback", releaseId: notice.release_id, message: ROLLBACK_COPY, primaryLabel: "Save & Reload", secondaryLabel: "Dismiss" }
-        : null;
-    }
-    if (notice.state === "verified" && baselineId !== null && notice.release_id !== baselineId) {
-      return { kind: "verified", releaseId: notice.release_id, message: VERIFIED_COPY, primaryLabel: "Reload", secondaryLabel: "Later" };
-    }
+    const kind = classifyBanner(notice, baselineId, dismissedIds);
+    if (kind === "rollback") return { kind, releaseId: notice.release_id, message: ROLLBACK_COPY, primaryLabel: "Save & Reload", secondaryLabel: "Dismiss" };
+    if (kind === "verified") return { kind, releaseId: notice.release_id, message: VERIFIED_COPY, primaryLabel: "Reload", secondaryLabel: "Later" };
     return null;
   }
-
   async function fetchReleaseNotice(fetchFn, stateApi) {
     if (typeof fetchFn !== "function") return null;
     try {
@@ -27,25 +34,19 @@
       return res?.ok ? stateApi.parseReleaseNotice(await res.json()) : null;
     } catch { return null; }
   }
-
   function makeBtn(doc, mod, label, onClick) {
     const btn = Object.assign(doc.createElement("button"), { type: "button", className: "release-notice__btn release-notice__btn--" + mod, textContent: label });
-    btn.addEventListener("click", onClick);
-    return btn;
+    btn.addEventListener("click", onClick); return btn;
   }
-
   function renderReleaseBanner(doc, spec, onReload, onDismiss) {
     const aside = Object.assign(doc.createElement("aside"), { className: "release-notice release-notice--" + spec.kind });
     for (const [k, v] of [["role", "status"], ["aria-live", "polite"], ["aria-atomic", "true"], ["data-release-notice", spec.releaseId]]) aside.setAttribute(k, v);
     const text = Object.assign(doc.createElement("p"), { className: "release-notice__text", textContent: spec.message });
     const actions = Object.assign(doc.createElement("div"), { className: "release-notice__actions" });
     actions.append(makeBtn(doc, "primary", spec.primaryLabel, onReload), makeBtn(doc, "secondary", spec.secondaryLabel, onDismiss));
-    aside.append(text, actions);
-    return aside;
+    aside.append(text, actions); return aside;
   }
-
   function safeSession(win) { try { return win.sessionStorage; } catch { return null; } }
-
   function restoreFocus(doc, prior) {
     const attached = prior && prior !== doc.body && (typeof prior.isConnected === "boolean" ? prior.isConnected : Boolean(prior.parentNode));
     const target = attached ? prior : doc.querySelector?.('main, [role="main"], h1');
