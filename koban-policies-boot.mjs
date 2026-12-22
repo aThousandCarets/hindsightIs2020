@@ -5,6 +5,8 @@ import * as feedbackSubmit from "./koban_gen/feedback_submit_policy.mjs";
 import * as shareCard from "./koban_gen/share_card_policy.mjs";
 import * as gridCell from "./koban_gen/grid_cell_policy.mjs";
 import * as feedbackRedact from "./koban_gen/feedback_redact_policy.mjs";
+import * as mazeSearch from "./koban_gen/maze_search_policy.mjs";
+import * as feedbackCtrl from "./koban_gen/feedback_ctrl_policy.mjs";
 
 const host = typeof window !== "undefined" ? window : globalThis;
 host.HindsightKobanPolicies = Object.freeze({
@@ -15,4 +17,6 @@ host.HindsightKobanPolicies = Object.freeze({
   shareCard,
   gridCell,
   feedbackRedact,
+  mazeSearch,
+  feedbackCtrl,
 });

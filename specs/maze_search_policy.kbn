@@ -1,0 +1,58 @@
+@MazeSearchPolicy
+  $budget_ok: bool = false
+  $at_top: bool = false
+  $meets_min: bool = false
+  $over_max: bool = false
+  $is_chordless: bool = false
+  $is_top_row: bool = false
+  $below_min: bool = false
+  $budget_high: bool = false
+
+  #pending -> dfs_gate [!$budget_ok] -> #exhausted [final]
+  #pending -> dfs_gate [$budget_ok && $at_top && $meets_min] -> #accept_top [final]
+  #pending -> dfs_gate [$budget_ok && $at_top && !$meets_min] -> #short_top [final]
+  #pending -> dfs_gate [$budget_ok && !$at_top && $over_max] -> #prune_max [final]
+  #pending -> dfs_gate [$budget_ok && !$at_top && !$over_max] -> #expand [final]
+
+  #pending -> move_allow [!$is_chordless] -> #skip_chord [final]
+  #pending -> move_allow [$is_chordless && $is_top_row && $below_min && $budget_high] -> #defer_short_top [final]
+  #pending -> move_allow [$is_chordless && !$is_top_row] -> #allow [final]
+  #pending -> move_allow [$is_chordless && $is_top_row && !$below_min] -> #allow [final]
+  #pending -> move_allow [$is_chordless && $is_top_row && $below_min && !$budget_high] -> #allow [final]
+
+test "exhausted budget stops search" {
+  set $at_top = true
+  set $meets_min = true
+  send dfs_gate
+  expect state #exhausted
+  expect final true
+}
+
+test "top edge meeting min length is accepted" {
+  set $budget_ok = true
+  set $at_top = true
+  set $meets_min = true
+  send dfs_gate
+  expect state #accept_top
+  expect final true
+}
+
+test "short top move defers only when budget is high" {
+  set $is_chordless = true
+  set $is_top_row = true
+  set $below_min = true
+  set $budget_high = true
+  send move_allow
+  expect state #defer_short_top
+  expect final true
+}
+
+prop "seeded dfs_gate always valid and final" seed = 163 trials = 100 {
+  gen $budget_ok in bool
+  gen $at_top in bool
+  gen $meets_min in bool
+  gen $over_max in bool
+  send dfs_gate
+  expect valid
+  expect final true
+}

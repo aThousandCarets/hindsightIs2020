@@ -1,10 +1,14 @@
 /* Deterministic seeded bottom-to-top chordless fog-of-war maze generator. */
 (function (global) {
   "use strict";
-
   const VALID_SIZES = [5, 7, 9];
   const MIN_LEN = { 5: 7, 7: 12, 9: 18 };
   const MAX_LEN = { 5: 13, 7: 23, 9: 37 };
+  const stepMaze = (event, f) => {
+    const pol = global.HindsightKobanPolicies?.mazeSearch;
+    const r = pol?.tryStep(pol.INITIAL_STATE, event, { ...pol.defaultContext(), ...f });
+    return r && r.ok ? r.next : null;
+  };
 
   function hashSeed(text) {
     let h = 2166136261 >>> 0;
@@ -66,16 +70,19 @@
     inPath[startIdx] = 1;
     let best = null, budget = 900;
     function dfs(cur) {
-      if (budget <= 0) return null;
+      const bOk = budget > 0, atTop = cur < size, meetsMin = path.length >= minLen, overMax = path.length >= maxLen;
+      const g = stepMaze("dfs_gate", { budget_ok: bOk, at_top: atTop, meets_min: meetsMin, over_max: overMax });
+      if (g ? g === "exhausted" : !bOk) return null;
       budget -= 1;
-      if (cur < size) {
+      if (g ? (g === "accept_top" || g === "short_top") : atTop) {
         if (!best || path.length > best.length) best = path.slice();
-        return path.length >= minLen ? path.slice() : null;
+        return (g ? g === "accept_top" : meetsMin) ? path.slice() : null;
       }
-      if (path.length >= maxLen) return null;
+      if (g ? g === "prune_max" : overMax) return null;
       for (const nxt of pickMoves(size, cur, path.length, minLen, rng)) {
-        if (!isChordlessStep(size, inPath, cur, nxt)) continue;
-        if (nxt < size && path.length + 1 < minLen && budget > 120) continue;
+        const chordOk = isChordlessStep(size, inPath, cur, nxt), topShort = nxt < size && path.length + 1 < minLen;
+        const allow = stepMaze("move_allow", { is_chordless: chordOk, is_top_row: nxt < size, below_min: path.length + 1 < minLen, budget_high: budget > 120 });
+        if (allow ? allow !== "allow" : (!chordOk || (topShort && budget > 120))) continue;
         inPath[nxt] = 1; path.push(nxt);
         const found = dfs(nxt);
         if (found) return found;

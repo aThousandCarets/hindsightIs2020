@@ -1,0 +1,47 @@
+@FeedbackCtrlPolicy
+  $sending: bool = false
+  $has_anchor: bool = false
+  $prep_ok: bool = false
+  $empty_note: bool = false
+  $relay_on: bool = false
+
+  #pending -> send_ready [$sending] -> #ignore [final]
+  #pending -> send_ready [!$sending && !$has_anchor] -> #ignore [final]
+  #pending -> send_ready [!$sending && $has_anchor] -> #proceed [final]
+
+  #pending -> send_route [!$prep_ok && $empty_note] -> #focus_empty_note [final]
+  #pending -> send_route [!$prep_ok && !$empty_note] -> #error_prep [final]
+  #pending -> send_route [$prep_ok && !$relay_on] -> #fallback_copy [final]
+  #pending -> send_route [$prep_ok && $relay_on] -> #dispatch [final]
+
+test "missing anchor or in-flight send ignores trigger" {
+  set $sending = true
+  set $has_anchor = true
+  send send_ready
+  expect state #ignore
+  expect final true
+}
+
+test "empty note focuses input before relay check" {
+  set $empty_note = true
+  set $relay_on = true
+  send send_route
+  expect state #focus_empty_note
+  expect final true
+}
+
+test "ready payload with relay off copies clean note" {
+  set $prep_ok = true
+  send send_route
+  expect state #fallback_copy
+  expect final true
+}
+
+prop "seeded send_route always valid and final" seed = 167 trials = 100 {
+  gen $prep_ok in bool
+  gen $empty_note in bool
+  gen $relay_on in bool
+  send send_route
+  expect valid
+  expect final true
+}

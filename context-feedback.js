@@ -1,9 +1,12 @@
 /* Zero-email right-click & keyboard/touch context feedback controller (zero HTML sinks). */
 (function (global) {
   "use strict";
-
   const findTrigger = (el) => el?.closest?.('[data-fb="open-trigger"]') || (el?.getAttribute?.("data-fb") === "open-trigger" ? el : null);
-
+  const stepCtrl = (event, f) => {
+    const pol = global.HindsightKobanPolicies?.feedbackCtrl;
+    const r = pol?.tryStep(pol.INITIAL_STATE, event, { ...pol.defaultContext(), ...f });
+    return r && r.ok ? r.next : null;
+  };
   function initContextFeedback(opts = {}) {
     const redact = opts.redactApi || global.HindsightContextFeedbackRedact, submitApi = opts.submitApi || global.HindsightContextFeedbackSubmit;
     const domApi = opts.domApi || global.HindsightContextFeedbackDom, doc = opts.doc || global.document, win = opts.win || global;
@@ -12,31 +15,16 @@
     if (doc.body.append) doc.body.append(ui.root); else doc.body.appendChild?.(ui.root);
 
     let currentAnchor = null, copyTimer = 0, lastFocus = null, sending = false, inFlightAbort = null;
-    const setStatus = (msg, state = "") => {
-      ui.statusEl.textContent = msg; ui.statusEl.hidden = !msg;
-      if (state) ui.statusEl.dataset.state = state; else delete ui.statusEl.dataset.state;
-      ui.liveEl.textContent = msg;
-    };
-    const setReplyOpen = (open) => {
-      ui.replyPanel.hidden = !open; ui.replyToggle.setAttribute("aria-expanded", open ? "true" : "false");
-      if (!open) ui.replyInput.value = "";
-    };
-    const resetTransient = () => {
-      inFlightAbort?.abort?.(); inFlightAbort = null; sending = false;
-      ui.sendBtn.disabled = false; ui.sendBtn.textContent = "Send Feedback"; ui.copyBtn.textContent = "Copy Clean Note";
-      ui.hpInput.value = ""; setReplyOpen(false); setStatus("");
-    };
+    const setStatus = (msg, state = "") => { ui.statusEl.textContent = msg; ui.statusEl.hidden = !msg; if (state) ui.statusEl.dataset.state = state; else delete ui.statusEl.dataset.state; ui.liveEl.textContent = msg; };
+    const setReplyOpen = (open) => { ui.replyPanel.hidden = !open; ui.replyToggle.setAttribute("aria-expanded", open ? "true" : "false"); if (!open) ui.replyInput.value = ""; };
+    const resetTransient = () => { inFlightAbort?.abort?.(); inFlightAbort = null; sending = false; ui.sendBtn.disabled = false; ui.sendBtn.textContent = "Send Feedback"; ui.copyBtn.textContent = "Copy Clean Note"; ui.hpInput.value = ""; setReplyOpen(false); setStatus(""); };
     const syncNote = () => {
       if (!currentAnchor) return;
       const built = redact.buildCleanFeedbackNote(currentAnchor, ui.noteInput.value, !ui.replyPanel.hidden ? ui.replyInput.value : "");
       ui.chipEl.textContent = built.previewChip; ui.snippetEl.textContent = built.snippet.text || "Visual area selected (no text snippet)";
       ui.copyBtn.dataset.payload = built.markdown; ui.copyBtn.dataset.blocked = String(built.snippet.blocked || built.note.blocked || built.reply.blocked);
     };
-    const close = (restoreFocus = true) => {
-      ui.popover.hidden = true; ui.pin.hidden = true; currentAnchor = null; resetTransient();
-      if (restoreFocus && lastFocus && lastFocus !== doc.body) lastFocus.focus?.({ preventScroll: true });
-      lastFocus = null;
-    };
+    const close = (restoreFocus = true) => { ui.popover.hidden = true; ui.pin.hidden = true; currentAnchor = null; resetTransient(); if (restoreFocus && lastFocus && lastFocus !== doc.body) lastFocus.focus?.({ preventScroll: true }); lastFocus = null; };
     const openAt = (anchor, clientX, clientY, opener, showPin = true) => {
       lastFocus = opener || doc.activeElement || null; currentAnchor = anchor; ui.noteInput.value = ""; resetTransient(); syncNote();
       if (ui.pin.style) { ui.pin.style.left = clientX + "px"; ui.pin.style.top = clientY + "px"; }
@@ -73,14 +61,18 @@
       copyTimer = win.setTimeout?.(() => { ui.copyBtn.textContent = "Copy Clean Note"; }, 1600) || 0;
     };
     const onSend = async () => {
-      if (sending || !currentAnchor) return;
+      const ready = stepCtrl("send_ready", { sending, has_anchor: Boolean(currentAnchor) });
+      if (ready ? ready !== "proceed" : (sending || !currentAnchor)) return;
       const prep = submitApi.buildSubmissionPayload(redact, {
         site: "000", anchor: currentAnchor, chipText: ui.chipEl.textContent || "", rawNote: ui.noteInput.value,
         replyTo: ui.replyInput.value, replyOpen: !ui.replyPanel.hidden, hpField: ui.hpInput.value,
       });
-      if (!prep.ok || !prep.body) { setStatus(prep.message || "Could not send note.", "error"); if (prep.reason === "empty_note") ui.noteInput.focus?.({ preventScroll: true }); return; }
       const relayOn = opts.relayEnabled ?? (ui.root.getAttribute("data-relay-enabled") === "true" || ui.root.dataset.relayEnabled === "true");
-      if (!relayOn) { copyClean("Direct send isn't active yet — clean note copied to your clipboard instead.", "info"); return; }
+      const prepOk = Boolean(prep.ok && prep.body), emptyNote = prep.reason === "empty_note";
+      const route = stepCtrl("send_route", { prep_ok: prepOk, empty_note: emptyNote, relay_on: Boolean(relayOn) })
+        || (!prepOk ? (emptyNote ? "focus_empty_note" : "error_prep") : (!relayOn ? "fallback_copy" : "dispatch"));
+      if (route === "focus_empty_note" || route === "error_prep") { setStatus(prep.message || "Could not send note.", "error"); if (route === "focus_empty_note") ui.noteInput.focus?.({ preventScroll: true }); return; }
+      if (route === "fallback_copy") { copyClean("Direct send isn't active yet — clean note copied to your clipboard instead.", "info"); return; }
       sending = true; ui.sendBtn.disabled = true; ui.sendBtn.textContent = "Sending..."; setStatus("Sending feedback...", "info");
       const AbortCtor = opts.AbortController || global.AbortController;
       inFlightAbort = typeof AbortCtor === "function" ? new AbortCtor() : null;
@@ -98,7 +90,6 @@
       win.removeEventListener?.("keydown", onKeyDown); win.clearTimeout?.(copyTimer); resetTransient(); ui.root.remove?.();
     } };
   }
-
   const buildPopoverDom = (doc, submitMod, siteId) => global.HindsightContextFeedbackDom?.buildPopoverDom(doc, submitMod || global.HindsightContextFeedbackSubmit, siteId);
   const api = { buildPopoverDom, initContextFeedback };
   global.HindsightContextFeedback = api;
