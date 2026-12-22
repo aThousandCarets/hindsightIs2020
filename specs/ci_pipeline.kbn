@@ -4,7 +4,7 @@
   $pages_project_dev: str = "hindsight-is-2020"
   $prod_url: str = "https://hindsightis2020.us"
   $html_marker: str = "<title>Hindsight is 2020</title>"
-  $build_cmd: str = "mkdir -p dist && cp -R index.html assets styles scripts minted dist/ 2>/dev/null || true"
+  $build_cmd: str = "mkdir -p dist && cp -R index.html offline.html manifest.webmanifest _headers CNAME *.js *.css *.png *.svg status v1 minted koban-shell dist/ 2>/dev/null || true && sed -i -E 's/(updated_epoch[^0-9]+)[0-9]+/\\1'$(date -u +%s)'/g' dist/v1/*.json"
   $test_cmd: str = "node --test tests/*.test.mjs"
   $workflow_file: str = "ci-and-deploy.yml"
   #DevLocal -> push_dev -> #DevCi
