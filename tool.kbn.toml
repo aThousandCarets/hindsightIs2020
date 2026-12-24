@@ -1,0 +1,33 @@
+name = "hindsight-ctl"
+version = "0.1.0"
+summary = "Pure-Koban control CLI for 000-hindsight-is-2020"
+engine_profile = "koban-primitives-v1"
+machines = ["specs/site_shell.kbn"]
+
+[[commands]]
+name = "check"
+pipeline = "do_check"
+
+[[commands]]
+name = "emit"
+pipeline = "do_emit"
+
+[[commands]]
+name = "status"
+pipeline = "do_status"
+
+[pipelines]
+do_check = [
+  { op = "proc.exec", cmd = "bin/koban", args = ["check", "000-hindsight-is-2020/ui/hindsight_nav.kbn"], out = "chk" },
+  { op = "print", text = "[hindsight-ctl] check ok" },
+]
+
+do_emit = [
+  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "ui-app", "000-hindsight-is-2020/ui/hindsight.ui.kbn.toml", "--out", "000-hindsight-is-2020/koban-shell"], out = "em" },
+  { op = "print", text = "[hindsight-ctl] emit ok" },
+]
+
+do_status = [
+  { op = "fsm.step", machine = "HindsightSite", state = "ready", event = "boot", out = "st" },
+  { op = "print", text = "[hindsight-ctl] status={{st}}" },
+]

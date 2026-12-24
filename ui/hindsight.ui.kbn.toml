@@ -1,0 +1,55 @@
+[app]
+slug = "hindsight_shell"
+title = "Hindsight Is 2020"
+badge = "000"
+machine = "hindsight_nav.kbn"
+default_theme = "warm-basalt"
+footer = "Hindsight Is 2020 · Deterministic Daily Puzzle"
+
+[theme]
+bg = "#0f1012"
+card = "#181a1f"
+accent = "#d87c4a"
+text = "#e6e8ec"
+muted = "#8e94a0"
+border = "#262930"
+
+[[views]]
+id = "play"
+label = "Play"
+route = "/"
+state = "play"
+event = "go_play"
+tier = "primary"
+why = "Daily puzzle board"
+widgets = [{ kind = "kpi_strip", title = "Today", api = "/api/today" }]
+
+[[views]]
+id = "hindsight"
+label = "Hindsight"
+route = "/hindsight"
+state = "hindsight"
+event = "go_hindsight"
+tier = "primary"
+why = "Post-game timeline review"
+widgets = [{ kind = "data_table", title = "Timeline", api = "/api/hindsight" }]
+
+[[views]]
+id = "streaks"
+label = "Streaks"
+route = "/streaks"
+state = "streaks"
+event = "go_streaks"
+tier = "secondary"
+why = "UTC streak history"
+widgets = [{ kind = "svg_bars", title = "Streaks", api = "/api/streaks" }]
+
+[[views]]
+id = "status"
+label = "Status"
+route = "/status"
+state = "status"
+event = "go_status"
+tier = "advanced"
+why = "Runtime & spec health"
+widgets = [{ kind = "stat_list", title = "Health", api = "/api/status" }]

@@ -1,0 +1,41 @@
+@HindsightUiNav
+  #play -> go_hindsight -> #hindsight
+  #play -> go_streaks -> #streaks
+  #play -> go_status -> #status
+  #play -> * -> ~disable
+
+  #hindsight -> go_play -> #play
+  #hindsight -> go_streaks -> #streaks
+  #hindsight -> go_status -> #status
+  #hindsight -> * -> ~disable
+
+  #streaks -> go_play -> #play
+  #streaks -> go_hindsight -> #hindsight
+  #streaks -> go_status -> #status
+  #streaks -> * -> ~disable
+
+  #status -> go_play -> #play
+  #status -> go_hindsight -> #hindsight
+  #status -> go_streaks -> #streaks
+  #status -> * -> ~disable
+
+test "go_hindsight transitions to hindsight" {
+  send go_hindsight
+  expect state #hindsight
+}
+
+test "go_streaks transitions to streaks" {
+  send go_streaks
+  expect state #streaks
+}
+
+test "go_status transitions to status" {
+  send go_status
+  expect state #status
+}
+
+test "go_play returns to play" {
+  send go_hindsight
+  send go_play
+  expect state #play
+}
