@@ -161,7 +161,8 @@ html[data-theme="sunlit-linen"] .kbn-btn-pri{color:#fcf9f3}
 .kbn-modal{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.62)}
 .kbn-modal>.kbn-box{width:min(620px,100%);max-height:85vh;overflow:auto;box-shadow:var(--shadow)}
 @media(max-width:900px){.kbn-cmp{grid-template-columns:minmax(0,1fr)}.kbn-chat-msg{max-width:100%}.kbn-split-aside{position:static}}
-.kbn-grid-board{display:grid;gap:6px;margin:10px 0;justify-content:start}
+.kbn-grid-board{display:grid;gap:6px;margin:10px 0;justify-content:start;max-width:100%;overflow-x:auto}
+.kbn-grid-cell{width:100%;aspect-ratio:1;border-radius:10px;padding:0;display:grid;place-items:center;font-weight:600;font-size:15px}
 .kbn-compass{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 
 :root{--bg:#0f1012;--card:#181a1f;--copper:#d87c4a;--text:#e6e8ec;--muted:#8e94a0;--border:#262930}

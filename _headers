@@ -23,6 +23,18 @@
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 
+/*.boot.js
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*.css
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*.wasm
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
 /verified-release.json
   ! Cache-Control
   Cache-Control: no-store
