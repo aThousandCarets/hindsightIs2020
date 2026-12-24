@@ -2,9 +2,11 @@
 slug = "index"
 title = "Hindsight is 2020"
 badge = "000"
+clamp_label = "Daily Puzzle · v2"
+clamp_target = "status"
 machine = "hindsight_nav.kbn"
-default_theme = "warm-basalt"
-footer = "Hindsight Is 2020 · Deterministic Daily Puzzle"
+default_theme = "black-label"
+footer = "© 2026 aThousandCarets, LLC. · Privacy Notice · Share feedback · Status"
 
 [theme]
 bg = "#0f1012"
@@ -31,8 +33,10 @@ route = "/hindsight"
 state = "hindsight"
 event = "go_hindsight"
 tier = "primary"
-why = "Post-game timeline review"
-widgets = [{ kind = "data_table", title = "Timeline", api = "/api/hindsight" }]
+why = "Post-game fog-reveal rules & par targets"
+widgets = [
+  { kind = "data_table", title = "Fog-Reveal Rules & Par Targets", list_path = "items", columns = ["step", "rule", "par_note"], empty_text = "No timeline rules loaded.", data = { items = [{ step = "01", rule = "Hidden maze grid starts under full fog", par_note = "Reveal walls by stepping cleanly" }, { step = "02", rule = "Every turn logs path coordinates locally", par_note = "Compare actual path vs optimal par" }, { step = "03", rule = "Post-game replay lifts fog turn by turn", par_note = "Highlight detours without penalizing" }, { step = "04", rule = "Daily par target is 10 steps on 5x5", par_note = "Match or beat par for gold mark" }] } }
+]
 
 [[views]]
 id = "streaks"
@@ -41,8 +45,10 @@ route = "/streaks"
 state = "streaks"
 event = "go_streaks"
 tier = "secondary"
-why = "UTC streak history"
-widgets = [{ kind = "svg_bars", title = "Streaks", api = "/api/streaks" }]
+why = "Local-only streak storage & daily reset schedule"
+widgets = [
+  { kind = "stat_list", title = "Streak & Privacy Rules", items = [{ label = "Reset Schedule", path = "reset" }, { label = "Storage Scope", path = "storage" }, { label = "Modes", path = "modes" }, { label = "Telemetry", path = "telemetry" }], data = { reset = "Daily at 00:00 UTC", storage = "Local browser only (zero server account)", modes = "Daily Puzzle & Unlimited Practice", telemetry = "None — zero tracking cookies" } }
+]
 
 [[views]]
 id = "status"
@@ -51,5 +57,8 @@ route = "/status"
 state = "status"
 event = "go_status"
 tier = "advanced"
-why = "Runtime & spec health"
-widgets = [{ kind = "stat_list", title = "Health", api = "/api/status" }]
+why = "Static release health & verified spec posture"
+widgets = [
+  { kind = "kpi_strip", title = "Edge Posture", api = "/v1/status.json", items = [{ label = "State", path = "state", tone = "ok" }, { label = "Version", path = "version", tone = "accent" }, { label = "Specs", path = "specs" }, { label = "CSP", path = "csp" }] },
+  { kind = "data_table", title = "Release Milestones", api = "/v1/status.json", list_path = "items", columns = ["id", "title", "status"], empty_text = "No milestone records loaded." }
+]

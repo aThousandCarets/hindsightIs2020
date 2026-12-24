@@ -1,0 +1,14 @@
+{
+  "state": "Operational",
+  "version": "koban-v2",
+  "surface": "Public Edge Plane",
+  "updated_epoch": 1798081800,
+  "specs": "23/23 passing (63 tests)",
+  "csp": "strict (zero unsafe-inline)",
+  "items": [
+    { "id": "ms-01", "title": "Deterministic 5x5 Daily Maze & Par Rules", "status": "ok" },
+    { "id": "ms-02", "title": "Pure-Koban UI App v2 Bundle (Root Assets)", "status": "ok" },
+    { "id": "ms-03", "title": "Strict Zero-Inline CSP & Cloudflare Pages Pre-Flight", "status": "ok" },
+    { "id": "ms-04", "title": "Local-Only Streaks & Static /v1/status.json", "status": "ok" }
+  ]
+}

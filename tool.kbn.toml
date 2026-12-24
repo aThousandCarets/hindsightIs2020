@@ -24,7 +24,7 @@ do_check = [
 ]
 
 do_emit = [
-  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "ui-app", "000-hindsight-is-2020/ui/hindsight.ui.kbn.toml", "--out", "000-hindsight-is-2020/koban-shell"], out = "em" },
+  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "ui-app", "000-hindsight-is-2020/ui/hindsight.ui.kbn.toml", "--out", "000-hindsight-is-2020"], out = "em" },
   { op = "print", text = "[hindsight-ctl] emit ok" },
 ]
 
