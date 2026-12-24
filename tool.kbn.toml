@@ -19,12 +19,12 @@ pipeline = "do_status"
 
 [pipelines]
 do_check = [
-  { op = "proc.exec", cmd = "bin/koban", args = ["check", "000-hindsight-is-2020/ui/hindsight_nav.kbn"], out = "chk" },
+  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "bespoke-app", "000-hindsight-is-2020/ui/hindsight.bespoke.kbn.toml", "--out", "000-hindsight-is-2020", "--check"], out = "chk" },
   { op = "print", text = "[hindsight-ctl] check ok" },
 ]
 
 do_emit = [
-  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "ui-app", "000-hindsight-is-2020/ui/hindsight.ui.kbn.toml", "--out", "000-hindsight-is-2020"], out = "em" },
+  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "bespoke-app", "000-hindsight-is-2020/ui/hindsight.bespoke.kbn.toml", "--out", "000-hindsight-is-2020"], out = "em" },
   { op = "print", text = "[hindsight-ctl] emit ok" },
 ]
 

@@ -1,64 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="basalt">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#d87c4a">
-  <title>Hindsight is 2020</title>
+  <meta name="description" content="Uncover the hidden winding path from bottom Start to top Finish in this daily fog-of-war maze puzzle.">
+  <meta name="author" content="M. Dale">
+  <meta name="copyright" content="© 2026 aThousandCarets, LLC. All rights reserved.">
+  <meta name="theme-color" content="#171514">
   <link rel="manifest" href="/index.webmanifest">
   <link rel="stylesheet" href="/index.css">
+  <title>Hindsight is 2020</title>
 </head>
 <body>
-  <div class="kbn-wrap">
-  <header class="kbn-topbar">
-    <div class="kbn-brand"><h1>Hindsight is 2020</h1><span class="kbn-ring-tag">000</span></div>
-      <button type="button" class="kbn-clamp-pill" data-kbn-jump="status">Daily Puzzle · v2</button>
-    <div class="kbn-status-strip" data-kbn-status-pills></div>
-    <div class="kbn-top-utils"><button type="button" class="kbn-pill" data-kbn-depth-btn>Depth</button><button type="button" class="kbn-pill" data-kbn-theme-btn>Theme</button><button type="button" class="kbn-pill" data-kbn-zen-btn>Zen</button><button type="button" class="kbn-pill" data-kbn-shortcuts-btn>? Shortcuts</button></div>
-  </header>
-  <nav class="kbn-nav" aria-label="Primary">
-      <a href="/" class="kbn-pill" data-kbn-event="1" data-kbn-view-id="play" data-kbn-tier="primary" title="Daily puzzle board">Play</a>
-      <a href="/hindsight" class="kbn-pill" data-kbn-event="0" data-kbn-view-id="hindsight" data-kbn-tier="primary" title="Post-game fog-reveal rules &amp; par targets">Hindsight</a>
-      <a href="/streaks" class="kbn-pill" data-kbn-event="3" data-kbn-view-id="streaks" data-kbn-tier="secondary" title="Local-only streak storage &amp; daily reset schedule">Streaks</a>
-      <a href="/status" class="kbn-pill" data-kbn-event="2" data-kbn-view-id="status" data-kbn-tier="advanced" title="Static release health &amp; verified spec posture">Status</a>
-  </nav>
-  <main class="kbn-main" data-kbn-machine="HindsightUiNav" data-kbn-theme="black-label">
-    <section class="kbn-view" data-kbn-view="0" data-kbn-view-id="play" data-kbn-tier="primary" title="Daily puzzle board">
-      <div class="kbn-view-head">
-        <div><h2>Play</h2>
-        </div>
-        <button type="button" class="kbn-pill" data-kbn-refresh>Refresh</button>
-      </div>
-      <div class="kbn-view-body kbn-layout-stack" data-kbn-panel></div>
-    </section>
-    <section class="kbn-view" data-kbn-view="1" data-kbn-view-id="hindsight" data-kbn-tier="primary" title="Post-game fog-reveal rules &amp; par targets" hidden>
-      <div class="kbn-view-head">
-        <div><h2>Hindsight</h2>
-        </div>
-        <button type="button" class="kbn-pill" data-kbn-refresh>Refresh</button>
-      </div>
-      <div class="kbn-view-body kbn-layout-stack" data-kbn-panel></div>
-    </section>
-    <section class="kbn-view" data-kbn-view="2" data-kbn-view-id="streaks" data-kbn-tier="secondary" title="Local-only streak storage &amp; daily reset schedule" hidden>
-      <div class="kbn-view-head">
-        <div><h2>Streaks</h2>
-        </div>
-        <button type="button" class="kbn-pill" data-kbn-refresh>Refresh</button>
-      </div>
-      <div class="kbn-view-body kbn-layout-stack" data-kbn-panel></div>
-    </section>
-    <section class="kbn-view" data-kbn-view="3" data-kbn-view-id="status" data-kbn-tier="advanced" title="Static release health &amp; verified spec posture" hidden>
-      <div class="kbn-view-head">
-        <div><h2>Status</h2>
-        </div>
-        <button type="button" class="kbn-pill" data-kbn-refresh>Refresh</button>
-      </div>
-      <div class="kbn-view-body kbn-layout-stack" data-kbn-panel></div>
-    </section>
+  <a class="kbn-skip" href="#app-root">Skip to content</a>
+  <main id="app-root" class="kbn-shell" data-kbn-bespoke="index" tabindex="-1">
+    <div class="kbn-skeleton" aria-busy="true" aria-label="Loading Hindsight is 2020"></div>
   </main>
-  <div class="kbn-modal" id="kbn-shortcuts-modal" hidden></div>
-  <footer class="kbn-foot">© 2026 aThousandCarets, LLC. · Privacy Notice · Share feedback · Status</footer>
-  </div>
-  <script src="/index.boot.js" defer></script>
+  <script defer src="/index.boot.js"></script>
 </body>
 </html>
