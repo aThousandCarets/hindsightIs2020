@@ -9,12 +9,15 @@
 
 /*.boot.js
   Cache-Control: public, max-age=0, must-revalidate
+  Content-Type: application/javascript; charset=utf-8
 
 /*.css
   Cache-Control: public, max-age=0, must-revalidate
+  Content-Type: text/css; charset=utf-8
 
 /*.wasm
   Cache-Control: public, max-age=0, must-revalidate
+  Content-Type: application/wasm
 
 /index.sw.js
   Cache-Control: no-cache
