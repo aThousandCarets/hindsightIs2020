@@ -1,6 +1,6 @@
 [app]
-slug = "hindsight_shell"
-title = "Hindsight Is 2020"
+slug = "index"
+title = "Hindsight is 2020"
 badge = "000"
 machine = "hindsight_nav.kbn"
 default_theme = "warm-basalt"

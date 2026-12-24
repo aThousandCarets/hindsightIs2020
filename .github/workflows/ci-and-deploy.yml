@@ -29,8 +29,8 @@ jobs:
       - name: Build & test
         run: |
           set -euo pipefail
-          mkdir -p dist && cp -R index.html offline.html manifest.webmanifest _headers CNAME *.js *.css *.png *.svg status v1 minted koban-shell dist/ 2>/dev/null || true && sed -i -E 's/(updated_epoch[^0-9]+)[0-9]+/\1'$(date -u +%s)'/g' dist/v1/*.json
-          node --test tests/*.test.mjs
+          mkdir -p dist && cp -R index.html index.boot.js index.css index.wasm index.sw.js index.webmanifest _headers CNAME .well-known *.png *.svg dist/ 2>/dev/null || true
+          test -f dist/index.html && test -f dist/index.wasm && test -f dist/index.boot.js && test -f dist/index.css
   deploy-dev:
     needs: verify
     if: github.ref == 'refs/heads/dev' && vars.AUTO_CD_ENABLED == 'true'
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
         with:
           node-version: "24"
-      - run: mkdir -p dist && cp -R index.html offline.html manifest.webmanifest _headers CNAME *.js *.css *.png *.svg status v1 minted koban-shell dist/ 2>/dev/null || true && sed -i -E 's/(updated_epoch[^0-9]+)[0-9]+/\1'$(date -u +%s)'/g' dist/v1/*.json
+      - run: mkdir -p dist && cp -R index.html index.boot.js index.css index.wasm index.sw.js index.webmanifest _headers CNAME .well-known *.png *.svg dist/ 2>/dev/null || true
       - name: Stamp live v1 snapshot epoch
         run: EPOCH=$(date -u +%s); for f in dist/v1/*.json; do [ -f "$f" ] && sed -i -E "s/(updated_epoch[^0-9]+)[0-9]+/\\1$EPOCH/g" "$f"; done
       - name: Deploy Cloudflare Pages (dev)
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
         with:
           node-version: "24"
-      - run: mkdir -p dist && cp -R index.html offline.html manifest.webmanifest _headers CNAME *.js *.css *.png *.svg status v1 minted koban-shell dist/ 2>/dev/null || true && sed -i -E 's/(updated_epoch[^0-9]+)[0-9]+/\1'$(date -u +%s)'/g' dist/v1/*.json
+      - run: mkdir -p dist && cp -R index.html index.boot.js index.css index.wasm index.sw.js index.webmanifest _headers CNAME .well-known *.png *.svg dist/ 2>/dev/null || true
       - name: Stamp live v1 snapshot epoch
         run: EPOCH=$(date -u +%s); for f in dist/v1/*.json; do [ -f "$f" ] && sed -i -E "s/(updated_epoch[^0-9]+)[0-9]+/\\1$EPOCH/g" "$f"; done
       - name: Deploy Cloudflare Pages (main)

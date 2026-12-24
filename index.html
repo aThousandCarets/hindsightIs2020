@@ -1,136 +1,63 @@
 <!doctype html>
-<!--
-  Hindsight is 2020
-  © 2026 aThousandCarets, LLC. All rights reserved.
--->
-<html lang="en" data-theme="basalt">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="description" content="Uncover the hidden winding path from bottom Start to top Finish in this daily fog-of-war maze puzzle.">
-  <meta name="author" content="M. Dale">
-  <meta name="copyright" content="aThousandCarets, LLC.">
-  <meta name="theme-color" content="#171514">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-any-192.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-any-512.png">
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=1">
+  <meta name="theme-color" content="#d87c4a">
   <title>Hindsight is 2020</title>
-  <link rel="stylesheet" href="./minted/hindsight_theme/hindsight_theme.css?v=1">
-  <link rel="stylesheet" href="./minted/hindsight_theme/hindsight_theme.css?v=1">
-  <link rel="stylesheet" href="./themes.css?v=1">
-  <link rel="stylesheet" href="./styles.css?v=1">
-  <link rel="stylesheet" href="./fog-reveal.css?v=1">
-  <link rel="stylesheet" href="./share-copy.css?v=1">
-  <link rel="stylesheet" href="./release-notice.css?v=1">
-  <link rel="stylesheet" href="./context-feedback.css?v=1">
-  <link rel="stylesheet" href="./pwa-shell.css?v=1">
+  <link rel="manifest" href="index.webmanifest">
+  <link rel="stylesheet" href="index.css">
 </head>
 <body>
-  <a class="skip-link" href="#maze-panel">Skip to maze</a>
-  <main id="maze-panel" class="shell" tabindex="-1">
-    <header class="hero">
-      <div>
-        <div id="puzzle-date" class="eyebrow">Daily UTC</div>
-        <h1 class="atomic" data-atomic>Hindsight&nbsp;is&nbsp;2020</h1>
-        <p class="subtitle">Uncover the hidden path from bottom Start to <span class="atomic" data-atomic>top&nbsp;Finish.</span></p>
-      </div>
-      <div class="hero-tools">
-        <button id="theme-btn" class="btn atomic" type="button" data-atomic>Theme: Warm Basalt</button>
-        <button id="rules-btn" class="btn" type="button" aria-haspopup="dialog" aria-label="How to play">?</button>
-      </div>
-    </header>
-
-    <section class="panel" aria-label="Fog-of-war maze puzzle">
-      <div class="toolbar">
-        <div class="seg" role="group" aria-label="Puzzle mode">
-          <button type="button" data-mode="daily" aria-pressed="true">Daily</button>
-          <button type="button" data-mode="practice" aria-pressed="false">Practice</button>
+  <div class="kbn-wrap">
+  <header class="kbn-topbar">
+    <div class="kbn-brand"><h1>Hindsight is 2020</h1><span class="kbn-ring-tag">000</span></div>
+    <div class="kbn-status-strip" data-kbn-status-pills></div>
+    <div class="kbn-top-utils"><button type="button" class="kbn-pill" data-kbn-depth-btn>Depth</button><button type="button" class="kbn-pill" data-kbn-theme-btn>Theme</button><button type="button" class="kbn-pill" data-kbn-zen-btn>Zen</button><button type="button" class="kbn-pill" data-kbn-shortcuts-btn>? Shortcuts</button></div>
+  </header>
+  <nav class="kbn-nav" aria-label="Primary">
+      <a href="/" class="kbn-pill" data-kbn-event="1" data-kbn-view-id="play" data-kbn-tier="primary" title="Daily puzzle board">Play</a>
+      <a href="/hindsight" class="kbn-pill" data-kbn-event="0" data-kbn-view-id="hindsight" data-kbn-tier="primary" title="Post-game timeline review">Hindsight</a>
+      <a href="/streaks" class="kbn-pill" data-kbn-event="3" data-kbn-view-id="streaks" data-kbn-tier="secondary" title="UTC streak history">Streaks</a>
+      <a href="/status" class="kbn-pill" data-kbn-event="2" data-kbn-view-id="status" data-kbn-tier="advanced" title="Runtime &amp; spec health">Status</a>
+  </nav>
+  <main class="kbn-main" data-kbn-machine="HindsightUiNav" data-kbn-theme="warm-basalt">
+    <section class="kbn-view" data-kbn-view="0" data-kbn-view-id="play" data-kbn-tier="primary" title="Daily puzzle board">
+      <div class="kbn-view-head">
+        <div><h2>Play</h2>
         </div>
-        <div class="seg" role="group" aria-label="Grid size">
-          <button type="button" data-size="5" aria-pressed="true">5×5</button>
-          <button type="button" data-size="7" aria-pressed="false">7×7</button>
-          <button type="button" data-size="9" aria-pressed="false">9×9</button>
-        </div>
-        <button id="new-practice-btn" class="btn atomic" type="button" data-atomic hidden>New Maze</button>
+        <button type="button" class="kbn-pill" data-kbn-refresh>Refresh</button>
       </div>
-
-      <div class="hud" aria-label="Puzzle statistics">
-        <div class="stat"><strong id="stat-moves">0</strong><span>Moves</span></div>
-        <div class="stat"><strong id="stat-par">0</strong><span>Par</span></div>
-        <div class="stat"><strong id="stat-streak">0</strong><span>Streak</span></div>
-        <div class="stat" id="stat-biggest-card" data-record="false"><strong id="stat-best">0</strong><span>Biggest Streak</span></div>
-      </div>
-
-      <div id="maze-grid" class="maze-grid" role="grid" aria-label="Hindsight maze grid"></div>
-
-      <p id="hud-status" class="status-bar" role="status" aria-live="polite" aria-atomic="true"></p>
-
-      <div id="win-panel" class="win-panel" hidden>
-        <div class="win-top">
-          <div class="win-copy">
-            <strong>Path complete!</strong>
-            <span id="win-summary"></span>
-            <span id="share-msg" class="share-msg" role="status" aria-live="polite"></span>
-          </div>
-          <div class="win-actions">
-            <button id="reveal-toggle-btn" class="btn atomic" type="button" data-atomic hidden></button>
-            <button id="reveal-replay-btn" class="btn atomic" type="button" data-atomic hidden>Replay Reveal (5s)</button>
-            <button id="share-btn" class="btn btn-primary share-copy-btn atomic" type="button" data-copy-state="idle" data-atomic>Copy Share Card</button>
-          </div>
+      <div class="kbn-view-body kbn-layout-stack" data-kbn-panel></div>
+    </section>
+    <section class="kbn-view" data-kbn-view="1" data-kbn-view-id="hindsight" data-kbn-tier="primary" title="Post-game timeline review" hidden>
+      <div class="kbn-view-head">
+        <div><h2>Hindsight</h2>
         </div>
-        <div id="share-fallback" class="share-fallback" hidden>
-          <label class="share-fallback-label" for="share-fallback-text">Spoiler-free summary (ready to copy)</label>
-          <textarea id="share-fallback-text" class="share-fallback-text" rows="5" readonly data-no-persist></textarea>
-        </div>
+        <button type="button" class="kbn-pill" data-kbn-refresh>Refresh</button>
       </div>
-
-      <p class="kbd-hint">Tap or use Arrow keys / WASD + Enter or Space to step through <span class="atomic" data-atomic>the&nbsp;fog.</span></p>
+      <div class="kbn-view-body kbn-layout-stack" data-kbn-panel></div>
+    </section>
+    <section class="kbn-view" data-kbn-view="2" data-kbn-view-id="streaks" data-kbn-tier="secondary" title="UTC streak history" hidden>
+      <div class="kbn-view-head">
+        <div><h2>Streaks</h2>
+        </div>
+        <button type="button" class="kbn-pill" data-kbn-refresh>Refresh</button>
+      </div>
+      <div class="kbn-view-body kbn-layout-stack" data-kbn-panel></div>
+    </section>
+    <section class="kbn-view" data-kbn-view="3" data-kbn-view-id="status" data-kbn-tier="advanced" title="Runtime &amp; spec health" hidden>
+      <div class="kbn-view-head">
+        <div><h2>Status</h2>
+        </div>
+        <button type="button" class="kbn-pill" data-kbn-refresh>Refresh</button>
+      </div>
+      <div class="kbn-view-body kbn-layout-stack" data-kbn-panel></div>
     </section>
   </main>
-
-  <div id="pwa-status" class="pwa-status" role="status" aria-live="polite" hidden></div>
-  <span data-kbn-machine="hindsight_game" data-kbn-state="ready" hidden></span>
-
-  <footer class="foot">
-    <span class="atomic" data-atomic>© 2026 aThousandCarets, LLC. All rights reserved.</span>
-    <span class="foot-sep" aria-hidden="true">·</span>
-    <a class="atomic" data-atomic href="https://athousandcarets.com/legal/privacy" target="_blank" rel="noopener noreferrer">Privacy Notice</a>
-    <span class="foot-sep" aria-hidden="true">·</span>
-    <button type="button" class="atc-fb-trigger atomic" data-atomic data-fb="open-trigger">Share feedback</button>
-    <span class="foot-sep" aria-hidden="true">·</span><a class="atomic" data-atomic href="./status">Status</a>
-  </footer>
-
-  <dialog id="rules-dialog" aria-labelledby="rules-title">
-    <h2 id="rules-title">How to play</h2>
-    <ul>
-      <li><strong>Begin at Start:</strong> Tap or activate the highlighted ▲ tile along the bottom row.</li>
-      <li><strong>Step orthogonally:</strong> You may only probe unrevealed fog tiles directly beside an already-revealed path tile.</li>
-      <li><strong>Hindsight walls:</strong> Walls only appear along outer edges or beside cells you have already uncovered.</li>
-      <li><strong>Streak vs. Void:</strong> Path tiles extend your streak; void tiles (×) cost a move, reset your streak, and reveal adjoining walls.</li>
-      <li><strong>Win:</strong> Uncover the Finish tile (★) on the top edge in as few moves as possible.</li>
-    </ul>
-    <button id="rules-close" class="btn btn-primary" type="button">Back to maze</button>
-  </dialog>
-
-  <script src="./maze-gen.js?v=1"></script>
-  <script src="./game-state.js?v=1"></script>
-  <script src="./share-card.js?v=1"></script>
-  <script src="./streak-store.js?v=1"></script>
-  <script type="module" src="./koban-policies-boot.mjs?v=1"></script>
-  <script src="./share-copy.js?v=1"></script>
-  <script src="./prefs-state.js?v=1"></script>
-  <script src="./grid-render.js?v=1"></script>
-  <script src="./fog-reveal.js?v=1"></script>
-  <script src="./app.js?v=1"></script>
-  <script src="./release-state.js?v=1"></script>
-  <script src="./release-notice.js?v=1"></script>
-  <script src="./context-feedback-redact.js?v=1"></script>
-  <script src="./context-feedback-submit.js?v=1"></script>
-  <script src="./context-feedback-dom.js?v=1"></script>
-  <script src="./context-feedback.js?v=1"></script>
-  <script src="./koban-bridge.js?v=1"></script>
-  <script src="./pwa-shell.js?v=1"></script>
+  <div class="kbn-modal" id="kbn-shortcuts-modal" hidden></div>
+  <footer class="kbn-foot">Hindsight Is 2020 · Deterministic Daily Puzzle</footer>
+  </div>
+  <script src="index.boot.js" defer></script>
 </body>
 </html>
