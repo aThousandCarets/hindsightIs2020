@@ -1,1 +1,0 @@
-{"schema_v":1,"domain":"hindsightis2020.us","updated_epoch":1797548400,"milestones":[{"id":"public-edge-status","title":"Public status endpoints across studio web properties","target_epoch":1798761600},{"id":"pwa-offline-baseline","title":"Standalone installability and offline resilience shell","target_epoch":1798761600}]}
