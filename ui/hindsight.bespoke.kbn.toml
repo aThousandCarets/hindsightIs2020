@@ -144,4 +144,33 @@ lines = [
 ]
 
 [[nodes]]
+kind = "dialog"
+id = "privacy-dialog"
+title = "Hindsight is 2020 — Privacy Notice"
+lines = [
+  "Hindsight is 2020 runs 100% on-device in WebAssembly. Your daily & practice boards, streaks, and theme preferences stay in your browser's localStorage and never leave your device.",
+  "No analytics, no tracking cookies, and no third-party ad scripts."
+]
+links = [
+  { label = "Parent Privacy Policy", href = "https://athousandcarets.com/legal/privacy/" },
+  { label = "Parent Terms of Service", href = "https://athousandcarets.com/legal/terms/" }
+]
+
+[[nodes]]
+kind = "dialog"
+id = "status-dialog"
+title = "Hindsight is 2020 — Status"
+status_url = "/v1/status.json"
+links = [
+  { label = "Raw /v1/status.json", href = "/v1/status.json" },
+  { label = "aThousandCarets Status", href = "https://athousandcarets.com/status/" }
+]
+
+[[nodes]]
 kind = "footer"
+links = [
+  { text = "© 2026 ", sep = false },
+  { label = "aThousandCarets, LLC.", href = "https://athousandcarets.com" },
+  { label = "Privacy Notice", dialog = "privacy-dialog" },
+  { label = "Status", dialog = "status-dialog" }
+]
