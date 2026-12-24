@@ -22,7 +22,7 @@ state = "play"
 event = "go_play"
 tier = "primary"
 why = "Daily puzzle board"
-widgets = [{ kind = "kpi_strip", title = "Today", api = "/api/today" }]
+widgets = [{ kind = "grid_board", title = "Today", grid_size = 5, par = 10 }]
 
 [[views]]
 id = "hindsight"
