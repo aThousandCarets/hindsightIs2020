@@ -1,0 +1,44 @@
+@W6LeaderboardSlicePolicy
+  $over_top_limit: bool = false
+  $over_max_stored: bool = false
+
+  #pending -> check_top [$over_top_limit] -> #truncate_top [final]
+  #pending -> check_top [!$over_top_limit] -> #keep_all [final]
+
+  #pending -> check_stored [$over_max_stored] -> #truncate_stored [final]
+  #pending -> check_stored [!$over_max_stored] -> #keep_all [final]
+
+test "over_top_limit truncates top list" {
+  set $over_top_limit = true
+  send check_top
+  expect state #truncate_top
+  expect final true
+}
+
+test "within top limit keeps all" {
+  set $over_top_limit = false
+  send check_top
+  expect state #keep_all
+  expect final true
+}
+
+test "over_max_stored truncates stored list" {
+  set $over_max_stored = true
+  send check_stored
+  expect state #truncate_stored
+  expect final true
+}
+
+prop "seeded check_top always valid and final" seed = 317 trials = 100 {
+  gen $over_top_limit in bool
+  send check_top
+  expect valid
+  expect final true
+}
+
+prop "seeded check_stored always valid and final" seed = 331 trials = 100 {
+  gen $over_max_stored in bool
+  send check_stored
+  expect valid
+  expect final true
+}

@@ -1,0 +1,51 @@
+@W6MazeChordlessPolicy
+  $nxt_valid: bool = false
+  $unvisited: bool = false
+  $has_other_neighbor: bool = false
+
+  #pending -> check_chordless [!$nxt_valid] -> #invalid_cell [final]
+  #pending -> check_chordless [$nxt_valid && !$unvisited] -> #already_visited [final]
+  #pending -> check_chordless [$nxt_valid && $unvisited && $has_other_neighbor] -> #creates_chord [final]
+  #pending -> check_chordless [$nxt_valid && $unvisited && !$has_other_neighbor] -> #chordless [final]
+
+test "valid unvisited cell without other neighbor is chordless" {
+  set $nxt_valid = true
+  set $unvisited = true
+  set $has_other_neighbor = false
+  send check_chordless
+  expect state #chordless
+  expect final true
+}
+
+test "invalid cell rejected" {
+  set $nxt_valid = false
+  send check_chordless
+  expect state #invalid_cell
+  expect final true
+}
+
+test "already visited cell rejected" {
+  set $nxt_valid = true
+  set $unvisited = false
+  send check_chordless
+  expect state #already_visited
+  expect final true
+}
+
+test "chord-forming neighbor rejected" {
+  set $nxt_valid = true
+  set $unvisited = true
+  set $has_other_neighbor = true
+  send check_chordless
+  expect state #creates_chord
+  expect final true
+}
+
+prop "seeded check_chordless always valid and final" seed = 337 trials = 100 {
+  gen $nxt_valid in bool
+  gen $unvisited in bool
+  gen $has_other_neighbor in bool
+  send check_chordless
+  expect valid
+  expect final true
+}

@@ -1,0 +1,53 @@
+@W6ReplayAdjPathPolicy
+  $nb_revealed: bool = false
+  $nb_in_path: bool = false
+  $in_bounds: bool = false
+  $reveal_allowed: bool = false
+
+  #pending -> check_adj [$nb_revealed && $nb_in_path] -> #adj_path [final]
+  #pending -> check_adj [$nb_revealed && !$nb_in_path] -> #not_adj_path [final]
+  #pending -> check_adj [!$nb_revealed] -> #not_adj_path [final]
+
+  #pending -> check_can_reveal [$in_bounds && $reveal_allowed] -> #can_reveal [final]
+  #pending -> check_can_reveal [$in_bounds && !$reveal_allowed] -> #deny_reveal [final]
+  #pending -> check_can_reveal [!$in_bounds] -> #deny_reveal [final]
+
+test "revealed path neighbor returns adj_path" {
+  set $nb_revealed = true
+  set $nb_in_path = true
+  send check_adj
+  expect state #adj_path
+  expect final true
+}
+
+test "unrevealed neighbor returns not_adj_path" {
+  set $nb_revealed = false
+  set $nb_in_path = true
+  send check_adj
+  expect state #not_adj_path
+  expect final true
+}
+
+test "in-bounds allowed reveal returns can_reveal" {
+  set $in_bounds = true
+  set $reveal_allowed = true
+  send check_can_reveal
+  expect state #can_reveal
+  expect final true
+}
+
+prop "seeded check_adj always valid and final" seed = 349 trials = 100 {
+  gen $nb_revealed in bool
+  gen $nb_in_path in bool
+  send check_adj
+  expect valid
+  expect final true
+}
+
+prop "seeded check_can_reveal always valid and final" seed = 353 trials = 100 {
+  gen $in_bounds in bool
+  gen $reveal_allowed in bool
+  send check_can_reveal
+  expect valid
+  expect final true
+}

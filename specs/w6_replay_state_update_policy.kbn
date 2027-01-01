@@ -1,0 +1,50 @@
+@W6ReplayStateUpdatePolicy
+  $is_abort_ironman: bool = false
+  $is_void_reset: bool = false
+  $is_win: bool = false
+  $is_new_best: bool = false
+
+  #pending -> classify_update [$is_abort_ironman] -> #abort_run [final]
+  #pending -> classify_update [!$is_abort_ironman && $is_void_reset] -> #record_void [final]
+  #pending -> classify_update [!$is_abort_ironman && !$is_void_reset && $is_win && $is_new_best] -> #win_new_best [final]
+  #pending -> classify_update [!$is_abort_ironman && !$is_void_reset && $is_win && !$is_new_best] -> #win_keep_best [final]
+  #pending -> classify_update [!$is_abort_ironman && !$is_void_reset && !$is_win && $is_new_best] -> #step_new_best [final]
+  #pending -> classify_update [!$is_abort_ironman && !$is_void_reset && !$is_win && !$is_new_best] -> #step_keep_best [final]
+
+test "ironman abort returns abort_run" {
+  set $is_abort_ironman = true
+  send classify_update
+  expect state #abort_run
+  expect final true
+}
+
+test "void reset returns record_void" {
+  set $is_void_reset = true
+  send classify_update
+  expect state #record_void
+  expect final true
+}
+
+test "win with new best returns win_new_best" {
+  set $is_win = true
+  set $is_new_best = true
+  send classify_update
+  expect state #win_new_best
+  expect final true
+}
+
+test "step without new best returns step_keep_best" {
+  send classify_update
+  expect state #step_keep_best
+  expect final true
+}
+
+prop "seeded classify_update always valid and final" seed = 359 trials = 100 {
+  gen $is_abort_ironman in bool
+  gen $is_void_reset in bool
+  gen $is_win in bool
+  gen $is_new_best in bool
+  send classify_update
+  expect valid
+  expect final true
+}

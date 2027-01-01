@@ -1,0 +1,51 @@
+@W6LeaderboardHandlePolicy
+  $non_empty: bool = false
+  $within_max: bool = false
+  $chars_valid: bool = false
+
+  #pending -> check_handle [!$non_empty] -> #empty_handle [final]
+  #pending -> check_handle [$non_empty && !$within_max] -> #too_long [final]
+  #pending -> check_handle [$non_empty && $within_max && !$chars_valid] -> #invalid_chars [final]
+  #pending -> check_handle [$non_empty && $within_max && $chars_valid] -> #valid_handle [final]
+
+test "valid handle returns valid_handle" {
+  set $non_empty = true
+  set $within_max = true
+  set $chars_valid = true
+  send check_handle
+  expect state #valid_handle
+  expect final true
+}
+
+test "empty handle returns empty_handle" {
+  set $non_empty = false
+  send check_handle
+  expect state #empty_handle
+  expect final true
+}
+
+test "oversized handle returns too_long" {
+  set $non_empty = true
+  set $within_max = false
+  send check_handle
+  expect state #too_long
+  expect final true
+}
+
+test "bad characters return invalid_chars" {
+  set $non_empty = true
+  set $within_max = true
+  set $chars_valid = false
+  send check_handle
+  expect state #invalid_chars
+  expect final true
+}
+
+prop "seeded check_handle always valid and final" seed = 307 trials = 100 {
+  gen $non_empty in bool
+  gen $within_max in bool
+  gen $chars_valid in bool
+  send check_handle
+  expect valid
+  expect final true
+}

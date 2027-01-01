@@ -1,0 +1,45 @@
+@W6MazeAttemptActionPolicy
+  $is_accept_maze: bool = false
+  $is_accept_short: bool = false
+  $is_fallback_straight: bool = false
+
+  #pending -> resolve_action [$is_accept_maze] -> #break_accepted [final]
+  #pending -> resolve_action [!$is_accept_maze && $is_accept_short] -> #break_accepted [final]
+  #pending -> resolve_action [!$is_accept_maze && !$is_accept_short && $is_fallback_straight] -> #build_straight [final]
+  #pending -> resolve_action [!$is_accept_maze && !$is_accept_short && !$is_fallback_straight] -> #next_attempt [final]
+
+test "accept_maze breaks loop" {
+  set $is_accept_maze = true
+  send resolve_action
+  expect state #break_accepted
+  expect final true
+}
+
+test "accept_short breaks loop" {
+  set $is_accept_short = true
+  send resolve_action
+  expect state #break_accepted
+  expect final true
+}
+
+test "fallback_straight builds straight path" {
+  set $is_fallback_straight = true
+  send resolve_action
+  expect state #build_straight
+  expect final true
+}
+
+test "retry continues to next_attempt" {
+  send resolve_action
+  expect state #next_attempt
+  expect final true
+}
+
+prop "seeded resolve_action always valid and final" seed = 347 trials = 100 {
+  gen $is_accept_maze in bool
+  gen $is_accept_short in bool
+  gen $is_fallback_straight in bool
+  send resolve_action
+  expect valid
+  expect final true
+}

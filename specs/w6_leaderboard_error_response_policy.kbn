@@ -1,0 +1,45 @@
+@W6LeaderboardErrorResponsePolicy
+  $is_ok: bool = false
+  $is_503: bool = false
+  $is_run_err: bool = false
+
+  #pending -> classify_error [$is_ok] -> #pass_through [final]
+  #pending -> classify_error [!$is_ok && $is_503] -> #http_503_gate [final]
+  #pending -> classify_error [!$is_ok && !$is_503 && $is_run_err] -> #http_400_run [final]
+  #pending -> classify_error [!$is_ok && !$is_503 && !$is_run_err] -> #http_400_gate [final]
+
+test "ok returns pass_through" {
+  set $is_ok = true
+  send classify_error
+  expect state #pass_through
+  expect final true
+}
+
+test "503 returns http_503_gate" {
+  set $is_503 = true
+  send classify_error
+  expect state #http_503_gate
+  expect final true
+}
+
+test "run error returns http_400_run" {
+  set $is_run_err = true
+  send classify_error
+  expect state #http_400_run
+  expect final true
+}
+
+test "other error returns http_400_gate" {
+  send classify_error
+  expect state #http_400_gate
+  expect final true
+}
+
+prop "seeded classify_error always valid and final" seed = 311 trials = 100 {
+  gen $is_ok in bool
+  gen $is_503 in bool
+  gen $is_run_err in bool
+  send classify_error
+  expect valid
+  expect final true
+}

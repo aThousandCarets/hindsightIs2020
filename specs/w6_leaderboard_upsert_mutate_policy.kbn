@@ -1,0 +1,41 @@
+@W6LeaderboardUpsertMutatePolicy
+  $is_insert_new: bool = false
+  $is_replace_existing: bool = false
+  $prev_valid: bool = false
+
+  #pending -> resolve_mutation [$is_insert_new] -> #append_entry [final]
+  #pending -> resolve_mutation [!$is_insert_new && $is_replace_existing && $prev_valid] -> #overwrite_entry [final]
+  #pending -> resolve_mutation [!$is_insert_new && $is_replace_existing && !$prev_valid] -> #keep_unchanged [final]
+  #pending -> resolve_mutation [!$is_insert_new && !$is_replace_existing] -> #keep_unchanged [final]
+
+test "insert_new returns append_entry" {
+  set $is_insert_new = true
+  send resolve_mutation
+  expect state #append_entry
+  expect final true
+}
+
+test "replace_existing with valid prev returns overwrite_entry" {
+  set $is_replace_existing = true
+  set $prev_valid = true
+  send resolve_mutation
+  expect state #overwrite_entry
+  expect final true
+}
+
+test "replace_existing without valid prev returns keep_unchanged" {
+  set $is_replace_existing = true
+  set $prev_valid = false
+  send resolve_mutation
+  expect state #keep_unchanged
+  expect final true
+}
+
+prop "seeded resolve_mutation always valid and final" seed = 313 trials = 100 {
+  gen $is_insert_new in bool
+  gen $is_replace_existing in bool
+  gen $prev_valid in bool
+  send resolve_mutation
+  expect valid
+  expect final true
+}
