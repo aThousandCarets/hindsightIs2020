@@ -7,7 +7,7 @@ machines = ["specs/site_shell.kbn"]
 
 [cli]
 bool_flags = ["check", "json", "help", "h"]
-usage = "hindsight-ctl <check|emit|emit-functions|status> [--root PATH] [--check] [--json]"
+usage = "hindsight-ctl <check|emit|emit-functions|emit-tests|status> [--root PATH] [--check] [--json]"
 
 [[commands]]
 name = "check"
@@ -23,6 +23,11 @@ pipeline = "do_emit"
 name = "emit-functions"
 summary = "Deterministically emit or check functions/api/v1/{leaderboard,replay}.js from functions_emit.kbn.toml"
 pipeline = "do_emit_functions"
+
+[[commands]]
+name = "emit-tests"
+summary = "Deterministically emit or check all 7 tests/*.test.mjs files from tests_emit.kbn.toml"
+pipeline = "do_emit_tests"
 
 [[commands]]
 name = "status"
@@ -58,6 +63,36 @@ do_emit_functions = [
   { op = "for_each", list = "targets", item = "tgt", pipeline = "emit_one_target" },
   { op = "io.respond", from = { ok = "all_ok", check = "args.check", written = "written", checked = "checked", drifted = "drifted", files = "files" }, text = "[hindsight-ctl] emit-functions ok={{all_ok}} written={{written}} checked={{checked}}" },
   { op = "fail", when = "!all_ok", message = "emit-functions --check detected drift", code = 1 },
+]
+
+do_emit_tests = [
+  { op = "call", pipeline = "resolve_root" },
+  { op = "fs.read_toml", path = "{{root}}/tests_emit.kbn.toml", out = "spec" },
+  { op = "set", out = "header", from = "spec.header" },
+  { op = "set", out = "targets", from = "spec.targets" },
+  { op = "set.many", fields = { all_ok = true, checked = 0, written = 0 }, lists = ["drifted", "files"] },
+  { op = "for_each", list = "targets", item = "tgt", pipeline = "emit_one_test_target" },
+  { op = "io.respond", from = { ok = "all_ok", check = "args.check", written = "written", checked = "checked", drifted = "drifted", files = "files" }, text = "[hindsight-ctl] emit-tests ok={{all_ok}} written={{written}} checked={{checked}}" },
+  { op = "fail", when = "!all_ok", message = "emit-tests --check detected drift", code = 1 },
+]
+
+emit_one_test_target = [
+  { op = "list.of", out = "all_lines", from = ["header"] },
+  { op = "set", out = "tgt_segments", from = "tgt.segments" },
+  { op = "for_each", list = "tgt_segments", item = "ln", pipeline = "push_line" },
+  { op = "str.join", list = "all_lines", sep = "\n", out = "body_no_nl" },
+  { op = "set", out = "rendered", value = "{{body_no_nl}}\n" },
+  { op = "list.len", list = "all_lines", out = "line_count" },
+  { op = "crypto.sha256", text = "{{rendered}}", out = "want_sha" },
+  { op = "set", out = "out_path", value = "{{root}}/{{tgt.path}}" },
+  { op = "fs.read_text_or", when = "args.check", path = "{{out_path}}", default = "", out = "cur_text" },
+  { op = "crypto.sha256", when = "args.check", text = "{{cur_text}}", out = "cur_sha" },
+  { op = "set", when = "args.check && cur_sha != want_sha", out = "all_ok", value = false },
+  { op = "list.push", when = "args.check && cur_sha != want_sha", list = "drifted", from = "tgt.path" },
+  { op = "math.add", when = "args.check", a = "{{checked}}", b = 1, out = "checked" },
+  { op = "fs.write_atomic", when = "!args.check", path = "{{out_path}}", data = "{{rendered}}" },
+  { op = "math.add", when = "!args.check", a = "{{written}}", b = 1, out = "written" },
+  { op = "map.of", push_to = "files", from = { path = "tgt.path", lines = "line_count", sha256 = "want_sha" } },
 ]
 
 emit_one_target = [
