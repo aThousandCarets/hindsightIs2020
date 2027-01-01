@@ -36,16 +36,16 @@ alias = "daily_streak"
 file = "std:core/daily_streak_policy"
 [[specs]]
 alias = "feedback_ctrl"
-file = "../specs/feedback_ctrl_policy.kbn"
+file = "std:ui/feedback_ctrl_policy"
 [[specs]]
 alias = "feedback_dom"
-file = "../specs/feedback_dom_policy.kbn"
+file = "std:ui/feedback_dom_policy"
 [[specs]]
 alias = "feedback_redact"
-file = "../specs/feedback_redact_policy.kbn"
+file = "std:moderation/feedback_redact_policy"
 [[specs]]
 alias = "feedback_submit"
-file = "../specs/feedback_submit_policy.kbn"
+file = "std:ui/feedback_submit_policy"
 [[specs]]
 alias = "fog_reveal"
 file = "../specs/fog_reveal_fsm.kbn"
@@ -72,25 +72,25 @@ alias = "prefs"
 file = "../specs/prefs_policy.kbn"
 [[specs]]
 alias = "pwa_sw"
-file = "../specs/pwa_sw_policy.kbn"
+file = "std:core/pwa_sw_policy"
 [[specs]]
 alias = "release_banner"
 file = "std:ui/release_banner_policy"
 [[specs]]
 alias = "release_notice"
-file = "../specs/release_notice_policy.kbn"
+file = "std:ops/release_notice_policy"
 [[specs]]
 alias = "share_card"
 file = "../specs/share_card_policy.kbn"
 [[specs]]
 alias = "share_copy"
-file = "../specs/share_copy_fsm.kbn"
+file = "std:ui/share_copy_fsm"
 [[specs]]
 alias = "status_client"
-file = "../specs/status_client_policy.kbn"
+file = "std:ops/status_client_policy"
 [[specs]]
 alias = "status_schema"
-file = "../specs/status_schema_policy.kbn"
+file = "std:ops/status_schema_policy"
 
 [[themes]]
 id = "basalt"
