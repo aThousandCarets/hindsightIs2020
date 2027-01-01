@@ -26,10 +26,30 @@ elem = "u8"
 len = 81
 
 [[buffers]]
+name = "row_tally"
+elem = "u8"
+len = 9
+
+[[buffers]]
+name = "col_tally"
+elem = "u8"
+len = 9
+
+[[buffers]]
+name = "row_found"
+elem = "u8"
+len = 9
+
+[[buffers]]
+name = "col_found"
+elem = "u8"
+len = 9
+
+[[buffers]]
 name = "meta"
 elem = "i32"
-len = 16
-# meta: 0=size, 1=plen, 2=start, 3=finish, 4=moves, 5=par, 6=streak, 7=best, 8=void_hits, 9=won, 10=mode(0=daily,1=practice), 11=day_int, 12=hindsight_row(-1=none), 13=fog_phase, 14=status_code, 15=nonce
+len = 24
+# meta: 0=size, 1=plen, 2=start, 3=finish, 4=moves, 5=par, 6=streak, 7=best, 8=void_hits, 9=won, 10=mode(0=daily,1=practice,2=custom), 11=day_int, 12=hindsight_row(-1=none), 13=fog_phase, 14=status_code, 15=nonce, 16=clue_mode(0=Classic,1=Tally), 17=twist(0=Standard,1=Ironman), 18=lost, 19=active_seed, 20=custom_seed, 21=lives_max
 
 [[functions]]
 name = "is_chordless"
@@ -52,7 +72,7 @@ params = ["idx"]
 export = false
 body = """
 set n = meta[0];
-if meta[9] != 0 || idx < 0 || idx >= n * n || revealed[idx] != 0 { return 0; }
+if meta[9] != 0 || meta[18] != 0 || idx < 0 || idx >= n * n || revealed[idx] != 0 { return 0; }
 if revealed[meta[2]] == 0 { return idx == meta[2]; }
 set r = idx / n;
 set c = idx % n;
@@ -96,9 +116,27 @@ body = """
 set n = meta[0];
 set tot = n * n;
 set lim = meta[12];
+set ti = 0;
+while ti < 9 {
+  row_tally[ti] = 0;
+  col_tally[ti] = 0;
+  row_found[ti] = 0;
+  col_found[ti] = 0;
+  ti = ti + 1;
+}
 set i = 0;
 while i < tot {
   set rev = revealed[i] != 0;
+  if in_path[i] != 0 {
+    set rr = i / n;
+    set cc = i % n;
+    row_tally[rr] = row_tally[rr] + 1;
+    col_tally[cc] = col_tally[cc] + 1;
+    if revealed[i] != 0 {
+      row_found[rr] = row_found[rr] + 1;
+      col_found[cc] = col_found[cc] + 1;
+    }
+  }
   set unc = !rev && lim >= 0 && (i / n) < lim;
   set hp = unc && in_path[i] != 0;
   set hs = unc && in_path[i] == 0;
@@ -207,6 +245,10 @@ meta[9] = 0;
 meta[12] = -1;
 meta[13] = fsm_init(fog_reveal);
 meta[14] = 0;
+meta[18] = 0;
+meta[19] = seed;
+meta[21] = 0;
+if meta[17] != 0 { meta[21] = 3; }
 refresh_grid();
 return plen;
 """
@@ -217,8 +259,15 @@ params = []
 export = false
 body = """
 set n = meta[0];
-set seed = meta[11] * 2654435761 ^ n;
-if meta[10] != 0 { meta[15] = meta[15] + 1; seed = (meta[15] * 2246822519) ^ (n * 3266489917); }
+set seed = 0;
+if meta[10] == 2 && meta[20] != 0 {
+  seed = meta[20];
+} else if meta[10] == 0 {
+  seed = (meta[11] * 2654435761) ^ n ^ (meta[16] * 1597334677) ^ (meta[17] * 3812015801);
+} else {
+  meta[15] = meta[15] + 1;
+  seed = (meta[15] * 2246822519) ^ (n * 3266489917);
+}
 return generate_maze(n, seed);
 """
 
@@ -233,6 +282,10 @@ meta[7] = saved_best;
 meta[10] = 0;
 meta[11] = day_int;
 meta[15] = 1;
+meta[16] = 0;
+meta[17] = 0;
+meta[18] = 0;
+meta[20] = 0;
 return regen_current();
 """
 
@@ -284,6 +337,11 @@ if is_p != 0 {
   meta[6] = 0;
   meta[8] = meta[8] + 1;
   meta[14] = 2;
+  if meta[17] != 0 && meta[8] >= 3 {
+    meta[18] = 1;
+    meta[14] = 5;
+    meta[13] = fsm_step(fog_reveal, meta[13], event(fog_reveal, start_sweep));
+  }
 }
 if out == state(game_reveal, win) {
   meta[9] = 1;
@@ -375,3 +433,93 @@ name = "get_fog_phase"
 params = []
 export = true
 body = "return meta[13];"
+
+[[functions]]
+name = "set_clue_mode"
+params = ["c"]
+export = true
+body = """
+if c == 0 || c == 1 { meta[16] = c; }
+return regen_current();
+"""
+
+[[functions]]
+name = "set_twist"
+params = ["t"]
+export = true
+body = """
+if t == 0 || t == 1 { meta[17] = t; }
+return regen_current();
+"""
+
+[[functions]]
+name = "load_custom"
+params = ["n", "clue_mode", "twist", "seed"]
+export = true
+body = """
+if n == 5 || n == 7 || n == 9 { meta[0] = n; }
+if clue_mode == 0 || clue_mode == 1 { meta[16] = clue_mode; }
+if twist == 0 || twist == 1 { meta[17] = twist; }
+meta[10] = 2;
+meta[20] = seed;
+return regen_current();
+"""
+
+[[functions]]
+name = "get_clue_mode"
+params = []
+export = true
+body = "return meta[16];"
+
+[[functions]]
+name = "get_twist"
+params = []
+export = true
+body = "return meta[17];"
+
+[[functions]]
+name = "get_voids"
+params = []
+export = true
+body = "return meta[8];"
+
+[[functions]]
+name = "get_active_seed"
+params = []
+export = true
+body = "return meta[19];"
+
+[[functions]]
+name = "get_lives_left"
+params = []
+export = true
+body = """
+if meta[17] == 0 { return 0; }
+set rem = meta[21] - meta[8];
+if rem < 0 { return 0; }
+return rem;
+"""
+
+[[functions]]
+name = "is_lost"
+params = []
+export = true
+body = "return meta[18];"
+
+[[functions]]
+name = "is_finished"
+params = []
+export = true
+body = "return meta[9] != 0 || meta[18] != 0;"
+
+[[functions]]
+name = "is_tally"
+params = []
+export = true
+body = "return meta[16] != 0;"
+
+[[functions]]
+name = "is_ironman"
+params = []
+export = true
+body = "return meta[17] != 0;"

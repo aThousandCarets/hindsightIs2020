@@ -12,6 +12,15 @@ specs_dir = "../specs"
 ignore_specs = ["ci_pipeline.kbn", "site_shell.kbn"]
 capabilities = ["storage", "clock", "clipboard", "http", "pwa"]
 connect_src = ["https://feedback.athousandcarets.com"]
+challenge_links = true
+status_messages = [
+  "Tap Start ▲ to begin.",
+  "Path uncovered — keep exploring adjacent fog.",
+  "Void hit — wall marked!",
+  "Blocked — choose a cell adjacent to revealed path.",
+  "Path complete!",
+  "Out of lives — 3 voids hit in Ironman!"
+]
 
 [[specs]]
 alias = "app_select"
@@ -116,20 +125,32 @@ children = [
       { label = "7×7", value = 7, active = false },
       { label = "9×9", value = 9, active = false }
     ] },
-    { kind = "button", label = "New Maze", action = "new_practice", show_when = "is_practice" }
+    { kind = "segmented", label = "Clues", action = "set_clue_mode", wasm_read = "get_clue_mode", options = [
+      { label = "Classic", value = 0, active = true },
+      { label = "Tally", value = 1, active = false }
+    ] },
+    { kind = "segmented", label = "Rules", action = "set_twist", wasm_read = "get_twist", options = [
+      { label = "Standard", value = 0, active = true },
+      { label = "Ironman", value = 1, active = false }
+    ] },
+    { kind = "button", label = "New Maze", action = "new_practice", show_when = "is_practice" },
+    { kind = "button", label = "Share Custom", action = "copy_custom_link", show_when = "is_practice" }
   ] },
   { kind = "hud", children = [
     { kind = "stat", label = "Moves", wasm_read = "get_moves", value = "0" },
     { kind = "stat", label = "Par", wasm_read = "get_par", value = "0" },
+    { kind = "stat", label = "Voids", wasm_read = "get_voids", value = "0" },
     { kind = "stat", label = "Streak", wasm_read = "get_streak", value = "0" },
-    { kind = "stat", label = "Biggest Streak", wasm_read = "get_best_streak", value = "0" }
+    { kind = "stat", label = "Biggest Streak", wasm_read = "get_best_streak", value = "0" },
+    { kind = "stat", label = "Best", wasm_read = "local_pb", value = "—" }
   ] },
-  { kind = "grid", id = "maze-grid", size = 5, click_action = "reveal_cell" },
+  { kind = "grid", id = "maze-grid", size = 5, click_action = "reveal_cell", tallies = true },
   { kind = "status_bar", text = "Tap Start ▲ to begin." },
-  { kind = "row", show_when = "is_won", children = [
+  { kind = "row", show_when = "is_finished", children = [
     { kind = "button", label = "Toggle Unprobed", action = "toggle_unprobed" },
     { kind = "button", label = "Replay Reveal (5s)", action = "start_replay" },
-    { kind = "button", label = "Copy Share Card", action = "copy_share", primary = true }
+    { kind = "button", label = "Copy Share Card", action = "copy_share", primary = true },
+    { kind = "button", label = "Challenge a Friend", action = "copy_challenge", primary = true }
   ] }
 ]
 
@@ -140,7 +161,10 @@ title = "How to Play Hindsight is 2020"
 lines = [
   "Uncover the hidden winding path from bottom Start (▲) to top Finish (★).",
   "You can only probe fog cells orthogonally adjacent to a revealed path cell.",
-  "Void cells (×) mark walls along the path; match or beat Par for a clean run."
+  "Void cells (×) mark walls along the path; match or beat Par for a clean run.",
+  "Clues — Classic hides counts, while Tally displays each row and column's path cell counts so you can deduce safe moves.",
+  "Rules — Standard allows unlimited voids, while Ironman gives you 3 lives (hitting 3 voids ends the run).",
+  "Vs. Friends — Use Challenge a Friend after a run or Share Custom in Practice to share an exact seed link."
 ]
 
 [[nodes]]
