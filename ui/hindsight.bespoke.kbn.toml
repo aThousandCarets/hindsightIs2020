@@ -14,7 +14,16 @@ default_theme = "basalt"
 footer = "© 2026 aThousandCarets, LLC. · Privacy Notice · Status"
 logic = "hindsight.logic.kbn.toml"
 specs_dir = "../specs"
-ignore_specs = ["ci_pipeline.kbn", "site_shell.kbn"]
+ignore_specs = [
+  "ci_pipeline.kbn",
+  "site_shell.kbn",
+  "w2_leaderboard_entry_policy.kbn",
+  "w2_leaderboard_request_gate.kbn",
+  "w2_replay_outcome_policy.kbn",
+  "w2_replay_payload_gate.kbn",
+  "w3_leaderboard_http_policy.kbn",
+  "w3_replay_reveal_gate.kbn",
+]
 capabilities = ["storage", "clock", "clipboard", "http", "pwa"]
 connect_src = ["https://feedback.athousandcarets.com"]
 challenge_links = true

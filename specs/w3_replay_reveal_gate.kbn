@@ -1,0 +1,62 @@
+@W3ReplayRevealGate
+  $game_over: bool = false
+  $in_bounds: bool = false
+  $already_revealed: bool = false
+  $start_revealed: bool = false
+  $is_start: bool = false
+  $has_adj_path: bool = false
+
+  #pending -> check_reveal [$game_over] -> #deny [final]
+  #pending -> check_reveal [!$game_over && !$in_bounds] -> #deny [final]
+  #pending -> check_reveal [!$game_over && $in_bounds && $already_revealed] -> #deny [final]
+  #pending -> check_reveal [!$game_over && $in_bounds && !$already_revealed && !$start_revealed && $is_start] -> #allow [final]
+  #pending -> check_reveal [!$game_over && $in_bounds && !$already_revealed && !$start_revealed && !$is_start] -> #deny [final]
+  #pending -> check_reveal [!$game_over && $in_bounds && !$already_revealed && $start_revealed && $has_adj_path] -> #allow [final]
+  #pending -> check_reveal [!$game_over && $in_bounds && !$already_revealed && $start_revealed && !$has_adj_path] -> #deny [final]
+
+test "first reveal must target start cell" {
+  set $in_bounds = true
+  set $is_start = true
+  send check_reveal
+  expect state #allow
+  expect final true
+}
+
+test "first reveal rejects non-start cell even if adjacent" {
+  set $in_bounds = true
+  set $has_adj_path = true
+  send check_reveal
+  expect state #deny
+  expect final true
+}
+
+test "after start revealed requires adjacent revealed path" {
+  set $in_bounds = true
+  set $start_revealed = true
+  set $has_adj_path = true
+  send check_reveal
+  expect state #allow
+  expect final true
+}
+
+test "game over denies any reveal" {
+  set $game_over = true
+  set $in_bounds = true
+  set $start_revealed = true
+  set $has_adj_path = true
+  send check_reveal
+  expect state #deny
+  expect final true
+}
+
+prop "seeded reveal gate always valid and final" seed = 151 trials = 120 {
+  gen $game_over in bool
+  gen $in_bounds in bool
+  gen $already_revealed in bool
+  gen $start_revealed in bool
+  gen $is_start in bool
+  gen $has_adj_path in bool
+  send check_reveal
+  expect valid
+  expect final true
+}

@@ -1,0 +1,51 @@
+@W3LeaderboardHttpPolicy
+  $is_allow: bool = false
+  $is_unconfigured: bool = false
+  $is_invalid_run: bool = false
+  $has_run_error: bool = false
+
+  #pending -> classify_response [$is_allow] -> #ok_200 [final]
+  #pending -> classify_response [!$is_allow && $is_unconfigured] -> #err_503 [final]
+  #pending -> classify_response [!$is_allow && !$is_unconfigured && $is_invalid_run && $has_run_error] -> #err_400_run [final]
+  #pending -> classify_response [!$is_allow && !$is_unconfigured && !$is_invalid_run] -> #err_400_gate [final]
+  #pending -> classify_response [!$is_allow && !$is_unconfigured && $is_invalid_run && !$has_run_error] -> #err_400_gate [final]
+
+test "allow state classifies as ok_200" {
+  set $is_allow = true
+  send classify_response
+  expect state #ok_200
+  expect final true
+}
+
+test "unconfigured gate classifies as err_503" {
+  set $is_unconfigured = true
+  send classify_response
+  expect state #err_503
+  expect final true
+}
+
+test "invalid run with run error prefers err_400_run" {
+  set $is_invalid_run = true
+  set $has_run_error = true
+  send classify_response
+  expect state #err_400_run
+  expect final true
+}
+
+test "invalid run without detail falls back to err_400_gate" {
+  set $is_invalid_run = true
+  set $has_run_error = false
+  send classify_response
+  expect state #err_400_gate
+  expect final true
+}
+
+prop "seeded http policy always valid and final" seed = 157 trials = 120 {
+  gen $is_allow in bool
+  gen $is_unconfigured in bool
+  gen $is_invalid_run in bool
+  gen $has_run_error in bool
+  send classify_response
+  expect valid
+  expect final true
+}

@@ -1,16 +1,12 @@
 // Daily maze generator & replay verifier for 000-hindsight-is-2020 (matches index.wasm bit-for-bit).
+import { step as stepMaze } from './koban_gen/maze_search_policy.mjs';
 import { step as stepPayload } from './koban_gen/w2_replay_payload_gate.mjs';
 import { step as stepOutcome } from './koban_gen/w2_replay_outcome_policy.mjs';
+import { step as stepReveal } from './koban_gen/w3_replay_reveal_gate.mjs';
 
-function isChordless(n, inPath, cur, nxt) {
-  if (inPath[nxt] !== 0) return false;
-  const r = (nxt / n) | 0, c = nxt % n;
-  return !(
-    (r > 0 && nxt - n !== cur && inPath[nxt - n] !== 0) ||
-    (r + 1 < n && nxt + n !== cur && inPath[nxt + n] !== 0) ||
-    (c > 0 && nxt - 1 !== cur && inPath[nxt - 1] !== 0) ||
-    (c + 1 < n && nxt + 1 !== cur && inPath[nxt + 1] !== 0)
-  );
+function anyNeighbor(n, idx, fn) {
+  const r = (idx / n) | 0, c = idx % n;
+  return (r > 0 && fn(idx - n)) || (r + 1 < n && fn(idx + n)) || (c > 0 && fn(idx - 1)) || (c + 1 < n && fn(idx + 1));
 }
 
 export function dailySeed(dayInt, n, clue, twist) {
@@ -31,16 +27,21 @@ export function generateDailyMaze(dayInt, n, clue, twist) {
     cur = (n - 1) * n + startCol;
     plen = 1; path[0] = cur; inPath[cur] = 1;
     for (let budget = 400; budget > 0;) {
-      const atTop = cur < n, stop = (atTop && plen >= minLen) || (!atTop && plen >= maxLen);
+      const gate = stepMaze('pending', 'dfs_gate', {
+        budget_ok: budget > 0, at_top: cur < n, meets_min: plen >= minLen, over_max: plen >= maxLen,
+      }).next;
       budget -= 1;
-      if (stop) break;
+      if (gate === 'accept_top' || gate === 'exhausted' || gate === 'prune_max') break;
       const r = (cur / n) | 0, c = cur % n;
       let moved = false;
       for (let tries = 0; tries < 4; tries++) {
         const d = nextRng() % 4;
         const nxt = d === 0 && r > 0 ? cur - n : d === 1 && c > 0 ? cur - 1
           : d === 2 && c + 1 < n ? cur + 1 : d === 3 && r + 1 < n ? cur + n : -1;
-        if (nxt >= 0 && isChordless(n, inPath, cur, nxt) && !(nxt < n && plen + 1 < minLen && budget > 100)) {
+        if (nxt >= 0 && stepMaze('pending', 'move_allow', {
+          is_chordless: inPath[nxt] === 0 && !anyNeighbor(n, nxt, (nb) => nb !== cur && inPath[nb] !== 0),
+          is_top_row: nxt < n, below_min: plen + 1 < minLen, budget_high: budget > 100,
+        }).next === 'allow') {
           inPath[nxt] = 1; path[plen++] = nxt; cur = nxt; moved = true; break;
         }
       }
@@ -63,16 +64,6 @@ export function generateDailyMaze(dayInt, n, clue, twist) {
   };
 }
 
-function canReveal(n, start, inPath, revealed, won, lost, idx) {
-  if (won || lost || idx < 0 || idx >= n * n || revealed[idx] !== 0) return false;
-  if (revealed[start] === 0) return idx === start;
-  const r = (idx / n) | 0, c = idx % n;
-  return (r > 0 && revealed[idx - n] !== 0 && inPath[idx - n] !== 0) ||
-    (r + 1 < n && revealed[idx + n] !== 0 && inPath[idx + n] !== 0) ||
-    (c > 0 && revealed[idx - 1] !== 0 && inPath[idx - 1] !== 0) ||
-    (c + 1 < n && revealed[idx + 1] !== 0 && inPath[idx + 1] !== 0);
-}
-
 export function replayDailyRun({ day, size, clue, twist, moves }) {
   const p = stepPayload('pending', 'check_params', {
     day_ok: Number.isInteger(day), size_ok: size === 5 || size === 7 || size === 9,
@@ -88,11 +79,15 @@ export function replayDailyRun({ day, size, clue, twist, moves }) {
   const revealed = new Uint8Array(size * size);
   let count = 0, voids = 0, streak = 0, best = 0, won = false, lost = false;
   for (const idx of moves) {
-    const okInt = Number.isInteger(idx);
+    const okInt = Number.isInteger(idx), inBounds = okInt && idx >= 0 && idx < size * size;
+    const canRev = inBounds && stepReveal('pending', 'check_reveal', {
+      game_over: won || lost, in_bounds: inBounds, already_revealed: revealed[idx] !== 0,
+      start_revealed: revealed[maze.start] !== 0, is_start: idx === maze.start,
+      has_adj_path: anyNeighbor(size, idx, (nb) => revealed[nb] !== 0 && maze.inPath[nb] !== 0),
+    }).next === 'allow';
     const res = stepOutcome('pending', 'eval_move', {
-      idx_int: okInt, can_reveal: okInt && canReveal(size, maze.start, maze.inPath, revealed, won, lost, idx),
-      in_path: okInt && Boolean(maze.inPath[idx]), is_finish: idx === maze.finish,
-      ironman: twist === 1, voids_hit_limit: voids + 1 >= 3,
+      idx_int: okInt, can_reveal: canRev, in_path: inBounds && Boolean(maze.inPath[idx]),
+      is_finish: idx === maze.finish, ironman: twist === 1, voids_hit_limit: voids + 1 >= 3,
     }).next;
     if (res === 'illegal_move') return { ok: false, moves: count, voids, best_streak: best, par: maze.par, error: res };
     revealed[idx] = 1; count++;
