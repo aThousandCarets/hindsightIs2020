@@ -1,0 +1,25 @@
+@W7MazeTallyPolicy
+  $in_path: bool = false
+
+  #pending -> check_cell [$in_path] -> #count_cell [final]
+  #pending -> check_cell [!$in_path] -> #skip_cell [final]
+
+test "in_path counts cell" {
+  set $in_path = true
+  send check_cell
+  expect state #count_cell
+  expect final true
+}
+
+test "not in_path skips cell" {
+  send check_cell
+  expect state #skip_cell
+  expect final true
+}
+
+prop "seeded check_cell always valid and final" seed = 439 trials = 100 {
+  gen $in_path in bool
+  send check_cell
+  expect valid
+  expect final true
+}

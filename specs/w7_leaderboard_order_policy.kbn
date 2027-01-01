@@ -1,0 +1,35 @@
+@W7LeaderboardOrderPolicy
+  $is_better: bool = false
+  $is_tie: bool = false
+
+  #pending -> resolve_cmp [$is_better] -> #order_lt [final]
+  #pending -> resolve_cmp [!$is_better && $is_tie] -> #order_eq [final]
+  #pending -> resolve_cmp [!$is_better && !$is_tie] -> #order_gt [final]
+
+test "better yields order_lt" {
+  set $is_better = true
+  send resolve_cmp
+  expect state #order_lt
+  expect final true
+}
+
+test "tie yields order_eq" {
+  set $is_tie = true
+  send resolve_cmp
+  expect state #order_eq
+  expect final true
+}
+
+test "worse yields order_gt" {
+  send resolve_cmp
+  expect state #order_gt
+  expect final true
+}
+
+prop "seeded resolve_cmp always valid and final" seed = 419 trials = 100 {
+  gen $is_better in bool
+  gen $is_tie in bool
+  send resolve_cmp
+  expect valid
+  expect final true
+}

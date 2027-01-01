@@ -1,0 +1,41 @@
+@W7ReplayGatePolicy
+  $params_ok: bool = false
+  $moves_ok: bool = false
+  $is_illegal: bool = false
+
+  #pending -> check_params_gate [$params_ok] -> #proceed_maze [final]
+  #pending -> check_params_gate [!$params_ok] -> #reject_params [final]
+
+  #pending -> check_moves_gate [$moves_ok] -> #proceed_sim [final]
+  #pending -> check_moves_gate [!$moves_ok] -> #reject_moves [final]
+
+  #pending -> check_legal_gate [$is_illegal] -> #reject_illegal [final]
+  #pending -> check_legal_gate [!$is_illegal] -> #apply_reveal [final]
+
+test "params_ok proceeds to maze" {
+  set $params_ok = true
+  send check_params_gate
+  expect state #proceed_maze
+  expect final true
+}
+
+test "moves_ok proceeds to sim" {
+  set $moves_ok = true
+  send check_moves_gate
+  expect state #proceed_sim
+  expect final true
+}
+
+test "illegal move rejects" {
+  set $is_illegal = true
+  send check_legal_gate
+  expect state #reject_illegal
+  expect final true
+}
+
+prop "seeded check_legal_gate always valid and final" seed = 443 trials = 100 {
+  gen $is_illegal in bool
+  send check_legal_gate
+  expect valid
+  expect final true
+}

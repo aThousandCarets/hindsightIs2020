@@ -1,0 +1,47 @@
+@W7LeaderboardRankFormatPolicy
+  $has_kv: bool = false
+  $is_unranked: bool = false
+  $idx_non_neg: bool = false
+
+  #pending -> resolve_body_read [$has_kv] -> #read_json [final]
+  #pending -> resolve_body_read [!$has_kv] -> #skip_json [final]
+
+  #pending -> resolve_rank [$is_unranked] -> #null_rank [final]
+  #pending -> resolve_rank [!$is_unranked && $idx_non_neg] -> #one_based_rank [final]
+  #pending -> resolve_rank [!$is_unranked && !$idx_non_neg] -> #null_rank [final]
+
+test "has_kv reads json" {
+  set $has_kv = true
+  send resolve_body_read
+  expect state #read_json
+  expect final true
+}
+
+test "missing kv skips json" {
+  send resolve_body_read
+  expect state #skip_json
+  expect final true
+}
+
+test "ranked non-negative idx yields one_based_rank" {
+  set $idx_non_neg = true
+  send resolve_rank
+  expect state #one_based_rank
+  expect final true
+}
+
+test "unranked yields null_rank" {
+  set $is_unranked = true
+  set $idx_non_neg = true
+  send resolve_rank
+  expect state #null_rank
+  expect final true
+}
+
+prop "seeded resolve_rank always valid and final" seed = 431 trials = 100 {
+  gen $is_unranked in bool
+  gen $idx_non_neg in bool
+  send resolve_rank
+  expect valid
+  expect final true
+}

@@ -1,0 +1,50 @@
+@W7ReplayProgressPolicy
+  $is_win_new_best: bool = false
+  $is_win_keep_best: bool = false
+  $is_step_new_best: bool = false
+  $is_ok: bool = false
+
+  #pending -> resolve_progress [$is_win_new_best] -> #set_win_and_best [final]
+  #pending -> resolve_progress [!$is_win_new_best && $is_win_keep_best] -> #set_win_only [final]
+  #pending -> resolve_progress [!$is_win_new_best && !$is_win_keep_best && $is_step_new_best] -> #set_best_only [final]
+  #pending -> resolve_progress [!$is_win_new_best && !$is_win_keep_best && !$is_step_new_best] -> #keep_progress [final]
+
+  #pending -> check_finalize [$is_ok] -> #return_ok [final]
+  #pending -> check_finalize [!$is_ok] -> #return_err [final]
+
+test "win with new best sets both" {
+  set $is_win_new_best = true
+  send resolve_progress
+  expect state #set_win_and_best
+  expect final true
+}
+
+test "win keep best sets win only" {
+  set $is_win_keep_best = true
+  send resolve_progress
+  expect state #set_win_only
+  expect final true
+}
+
+test "step new best sets best only" {
+  set $is_step_new_best = true
+  send resolve_progress
+  expect state #set_best_only
+  expect final true
+}
+
+test "finalize ok returns return_ok" {
+  set $is_ok = true
+  send check_finalize
+  expect state #return_ok
+  expect final true
+}
+
+prop "seeded resolve_progress always valid and final" seed = 449 trials = 100 {
+  gen $is_win_new_best in bool
+  gen $is_win_keep_best in bool
+  gen $is_step_new_best in bool
+  send resolve_progress
+  expect valid
+  expect final true
+}

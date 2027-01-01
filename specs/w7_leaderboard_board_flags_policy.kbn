@@ -1,0 +1,58 @@
+@W7LeaderboardBoardFlagsPolicy
+  $is_5: bool = false
+  $is_7: bool = false
+  $is_9: bool = false
+  $is_zero: bool = false
+  $is_one: bool = false
+
+  #pending -> check_size [$is_5] -> #valid_size [final]
+  #pending -> check_size [!$is_5 && $is_7] -> #valid_size [final]
+  #pending -> check_size [!$is_5 && !$is_7 && $is_9] -> #valid_size [final]
+  #pending -> check_size [!$is_5 && !$is_7 && !$is_9] -> #invalid_size [final]
+
+  #pending -> check_flag [$is_zero] -> #valid_flag [final]
+  #pending -> check_flag [!$is_zero && $is_one] -> #valid_flag [final]
+  #pending -> check_flag [!$is_zero && !$is_one] -> #invalid_flag [final]
+
+test "size 5, 7, 9 valid" {
+  set $is_7 = true
+  send check_size
+  expect state #valid_size
+  expect final true
+}
+
+test "other size invalid" {
+  send check_size
+  expect state #invalid_size
+  expect final true
+}
+
+test "flag 0 or 1 valid" {
+  set $is_one = true
+  send check_flag
+  expect state #valid_flag
+  expect final true
+}
+
+test "flag other invalid" {
+  send check_flag
+  expect state #invalid_flag
+  expect final true
+}
+
+prop "seeded check_size always valid and final" seed = 401 trials = 100 {
+  gen $is_5 in bool
+  gen $is_7 in bool
+  gen $is_9 in bool
+  send check_size
+  expect valid
+  expect final true
+}
+
+prop "seeded check_flag always valid and final" seed = 409 trials = 100 {
+  gen $is_zero in bool
+  gen $is_one in bool
+  send check_flag
+  expect valid
+  expect final true
+}

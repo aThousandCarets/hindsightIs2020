@@ -1,0 +1,35 @@
+@W7LeaderboardErrorPayloadPolicy
+  $is_503_gate: bool = false
+  $is_400_run: bool = false
+
+  #pending -> resolve_payload [$is_503_gate] -> #status_503_gate [final]
+  #pending -> resolve_payload [!$is_503_gate && $is_400_run] -> #status_400_run [final]
+  #pending -> resolve_payload [!$is_503_gate && !$is_400_run] -> #status_400_gate [final]
+
+test "503 gate selects status_503_gate" {
+  set $is_503_gate = true
+  send resolve_payload
+  expect state #status_503_gate
+  expect final true
+}
+
+test "400 run selects status_400_run" {
+  set $is_400_run = true
+  send resolve_payload
+  expect state #status_400_run
+  expect final true
+}
+
+test "default selects status_400_gate" {
+  send resolve_payload
+  expect state #status_400_gate
+  expect final true
+}
+
+prop "seeded resolve_payload always valid and final" seed = 421 trials = 100 {
+  gen $is_503_gate in bool
+  gen $is_400_run in bool
+  send resolve_payload
+  expect valid
+  expect final true
+}

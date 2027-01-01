@@ -1,0 +1,37 @@
+@W7MazeMoveCommitPolicy
+  $nxt_valid: bool = false
+  $move_allowed: bool = false
+
+  #pending -> check_commit [$nxt_valid && $move_allowed] -> #commit_move [final]
+  #pending -> check_commit [!$nxt_valid] -> #skip_try [final]
+  #pending -> check_commit [$nxt_valid && !$move_allowed] -> #skip_try [final]
+
+test "valid and allowed commits move" {
+  set $nxt_valid = true
+  set $move_allowed = true
+  send check_commit
+  expect state #commit_move
+  expect final true
+}
+
+test "invalid nxt skips try" {
+  set $move_allowed = true
+  send check_commit
+  expect state #skip_try
+  expect final true
+}
+
+test "disallowed move skips try" {
+  set $nxt_valid = true
+  send check_commit
+  expect state #skip_try
+  expect final true
+}
+
+prop "seeded check_commit always valid and final" seed = 433 trials = 100 {
+  gen $nxt_valid in bool
+  gen $move_allowed in bool
+  send check_commit
+  expect valid
+  expect final true
+}

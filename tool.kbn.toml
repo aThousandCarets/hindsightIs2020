@@ -5,30 +5,88 @@ summary = "Pure-Koban control CLI for 000-hindsight-is-2020"
 engine_profile = "koban-primitives-v1"
 machines = ["specs/site_shell.kbn"]
 
+[cli]
+bool_flags = ["check", "json", "help", "h"]
+usage = "hindsight-ctl <check|emit|emit-functions|status> [--root PATH] [--check] [--json]"
+
 [[commands]]
 name = "check"
+summary = "Check bespoke-app bundle for 000-hindsight-is-2020"
 pipeline = "do_check"
 
 [[commands]]
 name = "emit"
+summary = "Emit bespoke-app bundle for 000-hindsight-is-2020"
 pipeline = "do_emit"
 
 [[commands]]
+name = "emit-functions"
+summary = "Deterministically emit or check functions/api/v1/{leaderboard,replay}.js from functions_emit.kbn.toml"
+pipeline = "do_emit_functions"
+
+[[commands]]
 name = "status"
+summary = "Show HindsightSite machine status"
 pipeline = "do_status"
 
 [pipelines]
+resolve_root = [
+  { op = "set", out = "root", value = "000-hindsight-is-2020" },
+  { op = "set", out = "root", from = "args.root", when = "args.root" },
+]
+
 do_check = [
-  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "bespoke-app", "000-hindsight-is-2020/ui/hindsight.bespoke.kbn.toml", "--out", "000-hindsight-is-2020", "--check"], out = "chk" },
-  { op = "print", text = "[hindsight-ctl] check ok" },
+  { op = "call", pipeline = "resolve_root" },
+  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "bespoke-app", "{{root}}/ui/hindsight.bespoke.kbn.toml", "--out", "{{root}}", "--check"], out = "chk" },
+  { op = "fail", when = "chk.exit_code != 0", message = "{{chk.stderr}}", code = 1 },
+  { op = "io.respond", fields = { ok = true }, text = "[hindsight-ctl] check ok" },
 ]
 
 do_emit = [
-  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "bespoke-app", "000-hindsight-is-2020/ui/hindsight.bespoke.kbn.toml", "--out", "000-hindsight-is-2020"], out = "em" },
-  { op = "print", text = "[hindsight-ctl] emit ok" },
+  { op = "call", pipeline = "resolve_root" },
+  { op = "proc.exec", cmd = "bin/koban", args = ["emit", "bespoke-app", "{{root}}/ui/hindsight.bespoke.kbn.toml", "--out", "{{root}}"], out = "em" },
+  { op = "fail", when = "em.exit_code != 0", message = "{{em.stderr}}", code = 1 },
+  { op = "io.respond", fields = { ok = true }, text = "[hindsight-ctl] emit ok" },
+]
+
+do_emit_functions = [
+  { op = "call", pipeline = "resolve_root" },
+  { op = "fs.read_toml", path = "{{root}}/functions_emit.kbn.toml", out = "spec" },
+  { op = "set", out = "header", from = "spec.header" },
+  { op = "set", out = "targets", from = "spec.targets" },
+  { op = "set.many", fields = { all_ok = true, checked = 0, written = 0 }, lists = ["drifted", "files"] },
+  { op = "for_each", list = "targets", item = "tgt", pipeline = "emit_one_target" },
+  { op = "io.respond", from = { ok = "all_ok", check = "args.check", written = "written", checked = "checked", drifted = "drifted", files = "files" }, text = "[hindsight-ctl] emit-functions ok={{all_ok}} written={{written}} checked={{checked}}" },
+  { op = "fail", when = "!all_ok", message = "emit-functions --check detected drift", code = 1 },
+]
+
+emit_one_target = [
+  { op = "list.of", out = "all_lines", from = ["header"] },
+  { op = "set", out = "tgt_imports", from = "tgt.imports" },
+  { op = "set", out = "tgt_segments", from = "tgt.segments" },
+  { op = "for_each", list = "tgt_imports", item = "ln", pipeline = "push_line" },
+  { op = "for_each", list = "tgt_segments", item = "ln", pipeline = "push_line" },
+  { op = "str.join", list = "all_lines", sep = "\n", out = "body_no_nl" },
+  { op = "set", out = "rendered", value = "{{body_no_nl}}\n" },
+  { op = "list.len", list = "all_lines", out = "line_count" },
+  { op = "fail", when = "line_count > 110", message = "{{tgt.path}} exceeds 110-line limit ({{line_count}}L)", code = 1 },
+  { op = "crypto.sha256", text = "{{rendered}}", out = "want_sha" },
+  { op = "set", out = "out_path", value = "{{root}}/{{tgt.path}}" },
+  { op = "fs.read_text_or", when = "args.check", path = "{{out_path}}", default = "", out = "cur_text" },
+  { op = "crypto.sha256", when = "args.check", text = "{{cur_text}}", out = "cur_sha" },
+  { op = "set", when = "args.check && cur_sha != want_sha", out = "all_ok", value = false },
+  { op = "list.push", when = "args.check && cur_sha != want_sha", list = "drifted", from = "tgt.path" },
+  { op = "math.add", when = "args.check", a = "{{checked}}", b = 1, out = "checked" },
+  { op = "fs.write_atomic", when = "!args.check", path = "{{out_path}}", data = "{{rendered}}" },
+  { op = "math.add", when = "!args.check", a = "{{written}}", b = 1, out = "written" },
+  { op = "map.of", push_to = "files", from = { path = "tgt.path", lines = "line_count", sha256 = "want_sha" } },
+]
+
+push_line = [
+  { op = "list.push", list = "all_lines", from = "ln" },
 ]
 
 do_status = [
   { op = "fsm.step", machine = "HindsightSite", state = "ready", event = "boot", out = "st" },
-  { op = "print", text = "[hindsight-ctl] status={{st}}" },
+  { op = "io.respond", fields = { ok = true }, from = { status = "st" }, text = "[hindsight-ctl] status={{st}}" },
 ]
