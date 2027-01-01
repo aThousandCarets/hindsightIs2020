@@ -364,6 +364,7 @@ name = "set_hindsight_row"
 params = ["r"]
 export = true
 body = """
+if meta[9] == 0 && meta[18] == 0 { return -1; }
 meta[12] = r;
 if r >= meta[0] { meta[13] = fsm_step(fog_reveal, meta[13], event(fog_reveal, complete)); }
 refresh_grid();
@@ -375,6 +376,7 @@ name = "toggle_unprobed"
 params = ["dummy"]
 export = true
 body = """
+if meta[9] == 0 && meta[18] == 0 { return -1; }
 meta[13] = fsm_step(fog_reveal, meta[13], event(fog_reveal, toggle_hide));
 if meta[12] < 0 { meta[12] = meta[0]; } else { meta[12] = -1; }
 refresh_grid();
