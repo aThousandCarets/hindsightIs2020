@@ -1,0 +1,52 @@
+@W5LeaderboardDayWindowPolicy
+  $is_int: bool = false
+  $ge_min: bool = false
+  $le_max: bool = false
+
+  #pending -> check_window [$is_int && $ge_min && $le_max] -> #in_window [final]
+  #pending -> check_window [!$is_int] -> #not_int [final]
+  #pending -> check_window [$is_int && !$ge_min] -> #too_old [final]
+  #pending -> check_window [$is_int && $ge_min && !$le_max] -> #too_new [final]
+
+test "integer day within window returns in_window" {
+  set $is_int = true
+  set $ge_min = true
+  set $le_max = true
+  send check_window
+  expect state #in_window
+  expect final true
+}
+
+test "non-integer day returns not_int" {
+  set $is_int = false
+  send check_window
+  expect state #not_int
+  expect final true
+}
+
+test "day before min returns too_old" {
+  set $is_int = true
+  set $ge_min = false
+  set $le_max = true
+  send check_window
+  expect state #too_old
+  expect final true
+}
+
+test "day after max returns too_new" {
+  set $is_int = true
+  set $ge_min = true
+  set $le_max = false
+  send check_window
+  expect state #too_new
+  expect final true
+}
+
+prop "seeded day window policy always valid and final" seed = 211 trials = 100 {
+  gen $is_int in bool
+  gen $ge_min in bool
+  gen $le_max in bool
+  send check_window
+  expect valid
+  expect final true
+}

@@ -1,0 +1,49 @@
+@W5MazeDfsControlPolicy
+  $is_accept_top: bool = false
+  $is_exhausted: bool = false
+  $is_prune_max: bool = false
+  $moved: bool = false
+
+  #pending -> check_gate [$is_accept_top] -> #stop_dfs [final]
+  #pending -> check_gate [!$is_accept_top && $is_exhausted] -> #stop_dfs [final]
+  #pending -> check_gate [!$is_accept_top && !$is_exhausted && $is_prune_max] -> #stop_dfs [final]
+  #pending -> check_gate [!$is_accept_top && !$is_exhausted && !$is_prune_max] -> #continue_dfs [final]
+
+  #pending -> check_step [$moved] -> #continue_dfs [final]
+  #pending -> check_step [!$moved] -> #stop_stuck [final]
+
+test "accept_top stops dfs" {
+  set $is_accept_top = true
+  send check_gate
+  expect state #stop_dfs
+  expect final true
+}
+
+test "no stop flags continues dfs" {
+  send check_gate
+  expect state #continue_dfs
+  expect final true
+}
+
+test "moved false stops stuck" {
+  set $moved = false
+  send check_step
+  expect state #stop_stuck
+  expect final true
+}
+
+prop "seeded check_gate always valid and final" seed = 241 trials = 100 {
+  gen $is_accept_top in bool
+  gen $is_exhausted in bool
+  gen $is_prune_max in bool
+  send check_gate
+  expect valid
+  expect final true
+}
+
+prop "seeded check_step always valid and final" seed = 251 trials = 100 {
+  gen $moved in bool
+  send check_step
+  expect valid
+  expect final true
+}

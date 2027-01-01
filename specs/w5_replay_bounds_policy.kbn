@@ -1,0 +1,52 @@
+@W5ReplayBoundsPolicy
+  $is_int: bool = false
+  $ge_zero: bool = false
+  $lt_area: bool = false
+
+  #pending -> check_idx [$is_int && $ge_zero && $lt_area] -> #in_bounds [final]
+  #pending -> check_idx [!$is_int] -> #not_int [final]
+  #pending -> check_idx [$is_int && !$ge_zero] -> #below_zero [final]
+  #pending -> check_idx [$is_int && $ge_zero && !$lt_area] -> #over_area [final]
+
+test "integer inside grid returns in_bounds" {
+  set $is_int = true
+  set $ge_zero = true
+  set $lt_area = true
+  send check_idx
+  expect state #in_bounds
+  expect final true
+}
+
+test "non-integer returns not_int" {
+  set $is_int = false
+  send check_idx
+  expect state #not_int
+  expect final true
+}
+
+test "negative index returns below_zero" {
+  set $is_int = true
+  set $ge_zero = false
+  set $lt_area = true
+  send check_idx
+  expect state #below_zero
+  expect final true
+}
+
+test "index at or above area returns over_area" {
+  set $is_int = true
+  set $ge_zero = true
+  set $lt_area = false
+  send check_idx
+  expect state #over_area
+  expect final true
+}
+
+prop "seeded replay bounds policy always valid and final" seed = 263 trials = 100 {
+  gen $is_int in bool
+  gen $ge_zero in bool
+  gen $lt_area in bool
+  send check_idx
+  expect valid
+  expect final true
+}

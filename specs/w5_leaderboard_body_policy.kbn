@@ -1,0 +1,45 @@
+@W5LeaderboardBodyPolicy
+  $has_kv: bool = false
+  $body_obj: bool = false
+  $handle_str: bool = false
+
+  #pending -> check_body [$has_kv && $body_obj && $handle_str] -> #extract_handle [final]
+  #pending -> check_body [$has_kv && $body_obj && !$handle_str] -> #empty_handle [final]
+  #pending -> check_body [$has_kv && !$body_obj] -> #no_body [final]
+  #pending -> check_body [!$has_kv] -> #no_body [final]
+
+test "kv object body with string handle extracts handle" {
+  set $has_kv = true
+  set $body_obj = true
+  set $handle_str = true
+  send check_body
+  expect state #extract_handle
+  expect final true
+}
+
+test "kv object body without string handle yields empty_handle" {
+  set $has_kv = true
+  set $body_obj = true
+  set $handle_str = false
+  send check_body
+  expect state #empty_handle
+  expect final true
+}
+
+test "missing kv or non-object body yields no_body" {
+  set $has_kv = false
+  set $body_obj = true
+  set $handle_str = true
+  send check_body
+  expect state #no_body
+  expect final true
+}
+
+prop "seeded body policy always valid and final" seed = 227 trials = 100 {
+  gen $has_kv in bool
+  gen $body_obj in bool
+  gen $handle_str in bool
+  send check_body
+  expect valid
+  expect final true
+}

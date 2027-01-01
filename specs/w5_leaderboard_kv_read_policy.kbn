@@ -1,0 +1,38 @@
+@W5LeaderboardKvReadPolicy
+  $is_array: bool = false
+  $has_items: bool = false
+
+  #pending -> check_payload [$is_array && $has_items] -> #use_entries [final]
+  #pending -> check_payload [$is_array && !$has_items] -> #empty_list [final]
+  #pending -> check_payload [!$is_array] -> #invalid_fallback [final]
+
+test "non-empty array returns use_entries" {
+  set $is_array = true
+  set $has_items = true
+  send check_payload
+  expect state #use_entries
+  expect final true
+}
+
+test "empty array returns empty_list" {
+  set $is_array = true
+  set $has_items = false
+  send check_payload
+  expect state #empty_list
+  expect final true
+}
+
+test "non-array payload returns invalid_fallback" {
+  set $is_array = false
+  send check_payload
+  expect state #invalid_fallback
+  expect final true
+}
+
+prop "seeded kv read policy always valid and final" seed = 223 trials = 100 {
+  gen $is_array in bool
+  gen $has_items in bool
+  send check_payload
+  expect valid
+  expect final true
+}

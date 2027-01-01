@@ -1,0 +1,26 @@
+@W5MazeTurnPolicy
+  $same_delta: bool = false
+
+  #pending -> check_turn [$same_delta] -> #straight [final]
+  #pending -> check_turn [!$same_delta] -> #turn [final]
+
+test "equal step deltas return straight" {
+  set $same_delta = true
+  send check_turn
+  expect state #straight
+  expect final true
+}
+
+test "different step deltas return turn" {
+  set $same_delta = false
+  send check_turn
+  expect state #turn
+  expect final true
+}
+
+prop "seeded turn policy always valid and final" seed = 257 trials = 100 {
+  gen $same_delta in bool
+  send check_turn
+  expect valid
+  expect final true
+}

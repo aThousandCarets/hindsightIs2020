@@ -7,10 +7,14 @@ import { step as stepConfig } from './koban_gen/w4_maze_config_policy.mjs';
 import { step as stepDir } from './koban_gen/w4_maze_step_dir_policy.mjs';
 import { step as stepAttempt } from './koban_gen/w4_maze_attempt_policy.mjs';
 import { step as stepStreak } from './koban_gen/w4_replay_streak_policy.mjs';
+import { step as stepNeighbor } from './koban_gen/w5_maze_neighbor_policy.mjs';
+import { step as stepDfsCtrl } from './koban_gen/w5_maze_dfs_control_policy.mjs';
+import { step as stepTurn } from './koban_gen/w5_maze_turn_policy.mjs';
+import { step as stepBounds } from './koban_gen/w5_replay_bounds_policy.mjs';
 
 function anyNeighbor(n, idx, fn) {
   const r = (idx / n) | 0, c = idx % n;
-  return (r > 0 && fn(idx - n)) || (r + 1 < n && fn(idx + n)) || (c > 0 && fn(idx - 1)) || (c + 1 < n && fn(idx + 1));
+  return stepNeighbor('pending', 'check_any', { up_hit: r > 0 && fn(idx - n), down_hit: r + 1 < n && fn(idx + n), left_hit: c > 0 && fn(idx - 1), right_hit: c + 1 < n && fn(idx + 1) }).next !== 'no_hit';
 }
 
 export const dailySeed = (dayInt, n, clue, twist) =>
@@ -32,7 +36,7 @@ export function generateDailyMaze(dayInt, n, clue, twist) {
     for (let budget = 400; budget > 0;) {
       const gate = stepMaze('pending', 'dfs_gate', { budget_ok: budget > 0, at_top: cur < n, meets_min: plen >= minLen, over_max: plen >= maxLen }).next;
       budget -= 1;
-      if (gate === 'accept_top' || gate === 'exhausted' || gate === 'prune_max') break;
+      if (stepDfsCtrl('pending', 'check_gate', { is_accept_top: gate === 'accept_top', is_exhausted: gate === 'exhausted', is_prune_max: gate === 'prune_max' }).next === 'stop_dfs') break;
       const r = (cur / n) | 0, c = cur % n;
       let moved = false;
       for (let tries = 0; tries < 4; tries++) {
@@ -46,7 +50,7 @@ export function generateDailyMaze(dayInt, n, clue, twist) {
           inPath[nxt] = 1; path[plen++] = nxt; cur = nxt; moved = true; break;
         }
       }
-      if (!moved) break;
+      if (stepDfsCtrl('pending', 'check_step', { moved }).next === 'stop_stuck') break;
     }
     const att = stepAttempt('pending', 'check_attempt', { at_top: cur < n, meets_min: plen >= minLen, last_attempt: attempt === 17 }).next;
     if (att === 'accept_maze' || att === 'accept_short') break;
@@ -56,7 +60,7 @@ export function generateDailyMaze(dayInt, n, clue, twist) {
     }
   }
   let turns = 0;
-  for (let ti = 1; ti + 1 < plen; ti++) if (path[ti] - path[ti - 1] !== path[ti + 1] - path[ti]) turns++;
+  for (let ti = 1; ti + 1 < plen; ti++) if (stepTurn('pending', 'check_turn', { same_delta: path[ti] - path[ti - 1] === path[ti + 1] - path[ti] }).next === 'turn') turns++;
   const row_tally = Array(n).fill(0), col_tally = Array(n).fill(0);
   for (let i = 0; i < n * n; i++) if (inPath[i]) { row_tally[(i / n) | 0]++; col_tally[i % n]++; }
   const par = plen + 1 + Math.trunc((turns * 6) / 10);
@@ -79,7 +83,7 @@ export function replayDailyRun({ day, size, clue, twist, moves }) {
   const revealed = new Uint8Array(size * size);
   let count = 0, voids = 0, streak = 0, best = 0, won = false, lost = false;
   for (const idx of moves) {
-    const okInt = Number.isInteger(idx), inBounds = okInt && idx >= 0 && idx < size * size;
+    const okInt = Number.isInteger(idx), inBounds = stepBounds('pending', 'check_idx', { is_int: okInt, ge_zero: okInt && idx >= 0, lt_area: okInt && idx < size * size }).next === 'in_bounds';
     const canRev = inBounds && stepReveal('pending', 'check_reveal', {
       game_over: won || lost, in_bounds: inBounds, already_revealed: revealed[idx] !== 0,
       start_revealed: revealed[maze.start] !== 0, is_start: idx === maze.start,

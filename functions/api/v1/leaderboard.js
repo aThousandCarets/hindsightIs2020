@@ -5,6 +5,10 @@ import { step as stepEntry } from './koban_gen/w2_leaderboard_entry_policy.mjs';
 import { step as stepHttp } from './koban_gen/w3_leaderboard_http_policy.mjs';
 import { step as stepParse } from './koban_gen/w4_leaderboard_parse_policy.mjs';
 import { step as stepPost } from './koban_gen/w4_leaderboard_post_policy.mjs';
+import { step as stepDayWin } from './koban_gen/w5_leaderboard_day_window_policy.mjs';
+import { step as stepKvRead } from './koban_gen/w5_leaderboard_kv_read_policy.mjs';
+import { step as stepBody } from './koban_gen/w5_leaderboard_body_policy.mjs';
+import { step as stepMatch } from './koban_gen/w5_leaderboard_match_policy.mjs';
 
 const HANDLE_RE = /^[A-Za-z0-9_-]{1,16}$/;
 const SIZES = new Set([5, 7, 9]);
@@ -30,7 +34,7 @@ function parseBoard(raw) {
   }).next === 'valid_board';
   return {
     board: { day, size, clue, twist },
-    day_in_window: Number.isInteger(day) && day >= today - 1 && day <= today + 1,
+    day_in_window: stepDayWin('pending', 'check_window', { is_int: Number.isInteger(day), ge_min: day >= today - 1, le_max: day <= today + 1 }).next === 'in_window',
     board_valid,
   };
 }
@@ -55,8 +59,8 @@ function compareEntries(a, b) {
 }
 
 async function readEntries(kv, key) {
-  const raw = await kv.get(key, 'json');
-  return Array.isArray(raw) ? raw : [];
+  const raw = await kv.get(key, 'json'), is_array = Array.isArray(raw);
+  return stepKvRead('pending', 'check_payload', { is_array, has_items: is_array && raw.length > 0 }).next === 'use_entries' ? raw : [];
 }
 
 export async function onRequestGet({ request, env }) {
@@ -72,9 +76,10 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   const has_kv = Boolean(env?.HINDSIGHT_LB);
   const body = has_kv ? await request.json().catch(() => null) : null;
-  const json_ok = Boolean(body && typeof body === 'object');
+  const body_obj = Boolean(body && typeof body === 'object');
+  const bodyCls = stepBody('pending', 'check_body', { has_kv, body_obj, handle_str: body_obj && typeof body.handle === 'string' }).next;
+  const json_ok = bodyCls !== 'no_body', handle = bodyCls === 'extract_handle' ? body.handle : '';
   const { board, day_in_window, board_valid } = parseBoard(body);
-  const handle = json_ok && typeof body.handle === 'string' ? body.handle : '';
   const handle_ok = HANDLE_RE.test(handle);
   const doReplay = stepPost('pending', 'should_replay', { has_kv, json_ok, day_in_window, board_valid, handle_ok }).next === 'run_replay';
   const run = doReplay ? replayDailyRun({ ...board, moves: body.moves }) : null;
@@ -85,16 +90,17 @@ export async function onRequestPost({ request, env }) {
   if (denied) return denied;
   const candidate = { handle, moves: run.moves, voids: run.voids, best_streak: run.best_streak, par: run.par, ts: Date.now() };
   const key = kvKey(board), existing = await readEntries(env.HINDSIGHT_LB, key), lower = handle.toLowerCase();
-  const prevIdx = existing.findIndex((e) => typeof e?.handle === 'string' && e.handle.toLowerCase() === lower);
+  const isHandle = (e) => stepMatch('pending', 'check_handle_match', { entry_is_str: typeof e?.handle === 'string', case_eq: typeof e?.handle === 'string' && e.handle.toLowerCase() === lower }).next === 'matched';
+  const prevIdx = existing.findIndex(isHandle);
   const action = stepEntry('pending', 'upsert', {
     has_prev: prevIdx >= 0, candidate_better: prevIdx >= 0 && compareEntries(candidate, existing[prevIdx]) < 0,
   }).next;
-  const kept = action === 'keep_existing' ? existing[prevIdx] : candidate;
+  const kept = stepMatch('pending', 'select_kept', { is_keep_existing: action === 'keep_existing' }).next === 'keep_prev' ? existing[prevIdx] : candidate;
   if (action === 'insert_new') existing.push(candidate);
   else if (action === 'replace_existing') existing[prevIdx] = candidate;
   const capped = existing.sort(compareEntries).slice(0, MAX_STORED);
   await env.HINDSIGHT_LB.put(key, JSON.stringify(capped), { expirationTtl: TTL_SECONDS });
-  const idx = capped.findIndex((e) => e.handle.toLowerCase() === lower);
+  const idx = capped.findIndex(isHandle);
   const rankCls = stepPost('pending', 'classify_rank', { found_in_capped: idx >= 0, in_top_limit: idx >= 0 && idx < TOP_LIMIT }).next;
   return json({ ok: true, rank: rankCls === 'unranked' ? null : idx + 1, entry: kept, entries: capped.slice(0, TOP_LIMIT) });
 }

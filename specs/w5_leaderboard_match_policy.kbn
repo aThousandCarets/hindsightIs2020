@@ -1,0 +1,56 @@
+@W5LeaderboardMatchPolicy
+  $entry_is_str: bool = false
+  $case_eq: bool = false
+  $is_keep_existing: bool = false
+
+  #pending -> check_handle_match [$entry_is_str && $case_eq] -> #matched [final]
+  #pending -> check_handle_match [$entry_is_str && !$case_eq] -> #no_match [final]
+  #pending -> check_handle_match [!$entry_is_str] -> #no_match [final]
+
+  #pending -> select_kept [$is_keep_existing] -> #keep_prev [final]
+  #pending -> select_kept [!$is_keep_existing] -> #use_candidate [final]
+
+test "matching string handle returns matched" {
+  set $entry_is_str = true
+  set $case_eq = true
+  send check_handle_match
+  expect state #matched
+  expect final true
+}
+
+test "non-string handle returns no_match" {
+  set $entry_is_str = false
+  set $case_eq = true
+  send check_handle_match
+  expect state #no_match
+  expect final true
+}
+
+test "keep existing action selects keep_prev" {
+  set $is_keep_existing = true
+  send select_kept
+  expect state #keep_prev
+  expect final true
+}
+
+test "other actions select use_candidate" {
+  set $is_keep_existing = false
+  send select_kept
+  expect state #use_candidate
+  expect final true
+}
+
+prop "seeded handle match always valid and final" seed = 229 trials = 100 {
+  gen $entry_is_str in bool
+  gen $case_eq in bool
+  send check_handle_match
+  expect valid
+  expect final true
+}
+
+prop "seeded select_kept always valid and final" seed = 233 trials = 100 {
+  gen $is_keep_existing in bool
+  send select_kept
+  expect valid
+  expect final true
+}

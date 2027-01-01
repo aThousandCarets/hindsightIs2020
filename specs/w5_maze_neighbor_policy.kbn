@@ -1,0 +1,42 @@
+@W5MazeNeighborPolicy
+  $up_hit: bool = false
+  $down_hit: bool = false
+  $left_hit: bool = false
+  $right_hit: bool = false
+
+  #pending -> check_any [$up_hit] -> #hit_up [final]
+  #pending -> check_any [!$up_hit && $down_hit] -> #hit_down [final]
+  #pending -> check_any [!$up_hit && !$down_hit && $left_hit] -> #hit_left [final]
+  #pending -> check_any [!$up_hit && !$down_hit && !$left_hit && $right_hit] -> #hit_right [final]
+  #pending -> check_any [!$up_hit && !$down_hit && !$left_hit && !$right_hit] -> #no_hit [final]
+
+test "up neighbor hit takes precedence" {
+  set $up_hit = true
+  set $down_hit = true
+  send check_any
+  expect state #hit_up
+  expect final true
+}
+
+test "right neighbor hit when others miss" {
+  set $right_hit = true
+  send check_any
+  expect state #hit_right
+  expect final true
+}
+
+test "all misses return no_hit" {
+  send check_any
+  expect state #no_hit
+  expect final true
+}
+
+prop "seeded neighbor policy always valid and final" seed = 239 trials = 100 {
+  gen $up_hit in bool
+  gen $down_hit in bool
+  gen $left_hit in bool
+  gen $right_hit in bool
+  send check_any
+  expect valid
+  expect final true
+}
