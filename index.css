@@ -52,3 +52,9 @@ body{margin:0;background:var(--bg,#171514);color:var(--ink,#f4efe6);font:16px/1.
 .kbn-tally{display:flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;padding:2px 4px;border-radius:6px;border:1px solid var(--rule,#46403a);background:var(--bg,#171514);color:var(--muted,#c2b8aa);font-size:.85rem;font-weight:700;font-variant-numeric:tabular-nums}
 .kbn-tally[data-done="true"]{background:var(--start-soft,#1a2d22);border-color:var(--start,#22c55e);color:var(--start-ink,#86efac)}
 .kbn-tally-col[hidden],.kbn-tally-row[hidden]{display:none}
+.kbn-lb-body{margin:12px 0;max-height:52vh;overflow:auto}
+.kbn-lb-table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}
+.kbn-lb-table th,.kbn-lb-table td{padding:7px 8px;border-bottom:1px solid var(--rule,#46403a);text-align:left}
+.kbn-lb-table th{color:var(--muted,#c2b8aa);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
+.kbn-lb-table td:first-child,.kbn-lb-table th:first-child,.kbn-lb-table td:nth-child(n+3),.kbn-lb-table th:nth-child(n+3){text-align:right}
+.kbn-lb-table tbody tr:first-child td:first-child{color:var(--accent,#eab308);font-weight:700}

@@ -1,4 +1,4 @@
-(()=>{const SLUG="index",BASE="",VER="ae55774c",MEM_LEN=1252,LAYOUT="7e8de388",SPEC={"slug":"index","title":"Hindsight is 2020","subtitle":"Uncover the hidden path from bottom Start to top Finish.","default_theme":"basalt","footer":"© 2026 aThousandCarets, LLC. · Privacy Notice · Status","status_messages":["Tap Start ▲ to begin.","Path uncovered — keep exploring adjacent fog.","Void hit — wall marked!","Blocked — choose a cell adjacent to revealed path.","Path complete!","Out of lives — 3 voids hit in Ironman!"],"themes":[{"id":"basalt","label":"Warm Basalt","scheme":"dark"},{"id":"oled","label":"Black Label OLED","scheme":"dark"},{"id":"linen","label":"Sunlit Linen","scheme":"light"}],"nodes":[{"actions":[{"action":"cycle_theme","kind":"button","label":"Theme"},{"action":"open_dialog","kind":"button","label":"?","val":"rules-dialog"}],"kind":"header"},{"children":[{"children":[{"action":"set_mode","kind":"segmented","label":"Puzzle mode","options":[{"active":true,"label":"Daily","value":0},{"active":false,"label":"Practice","value":1}],"wasm_read":"get_mode"},{"action":"set_size","kind":"segmented","label":"Grid size","options":[{"active":true,"label":"5×5","value":5},{"active":false,"label":"7×7","value":7},{"active":false,"label":"9×9","value":9}],"wasm_read":"get_size"},{"action":"set_clue_mode","kind":"segmented","label":"Clues","options":[{"active":true,"label":"Classic","value":0},{"active":false,"label":"Tally","value":1}],"wasm_read":"get_clue_mode"},{"action":"set_twist","kind":"segmented","label":"Rules","options":[{"active":true,"label":"Standard","value":0},{"active":false,"label":"Ironman","value":1}],"wasm_read":"get_twist"},{"action":"new_practice","kind":"button","label":"New Maze","show_when":"is_practice"},{"action":"copy_custom_link","kind":"button","label":"Share Custom","show_when":"is_practice"}],"kind":"toolbar"},{"children":[{"kind":"stat","label":"Moves","value":"0","wasm_read":"get_moves"},{"kind":"stat","label":"Par","value":"0","wasm_read":"get_par"},{"kind":"stat","label":"Voids","value":"0","wasm_read":"get_voids"},{"kind":"stat","label":"Streak","value":"0","wasm_read":"get_streak"},{"kind":"stat","label":"Biggest Streak","value":"0","wasm_read":"get_best_streak"},{"kind":"stat","label":"Best","value":"—","wasm_read":"local_pb"}],"kind":"hud"},{"click_action":"reveal_cell","id":"maze-grid","kind":"grid","size":5,"tallies":true},{"kind":"status_bar","text":"Tap Start ▲ to begin."},{"children":[{"action":"toggle_unprobed","kind":"button","label":"Toggle Unprobed"},{"action":"start_replay","kind":"button","label":"Replay Reveal (5s)"},{"action":"copy_share","kind":"button","label":"Copy Share Card","primary":true},{"action":"copy_challenge","kind":"button","label":"Challenge a Friend","primary":true}],"kind":"row","show_when":"is_finished"}],"kind":"panel","label":"Fog-of-war maze puzzle"},{"id":"rules-dialog","kind":"dialog","lines":["Uncover the hidden winding path from bottom Start (▲) to top Finish (★).","You can only probe fog cells orthogonally adjacent to a revealed path cell.","Void cells (×) mark walls along the path; match or beat Par for a clean run.","Clues — Classic hides counts, while Tally displays each row and column's path cell counts so you can deduce safe moves.","Rules — Standard allows unlimited voids, while Ironman gives you 3 lives (hitting 3 voids ends the run).","Vs. Friends — Use Challenge a Friend after a run or Share Custom in Practice to share an exact seed link."],"title":"How to Play Hindsight is 2020"},{"id":"privacy-dialog","kind":"dialog","lines":["Hindsight is 2020 runs 100% on-device in WebAssembly. Your daily & practice boards, streaks, and theme preferences stay in your browser's localStorage and never leave your device.","No analytics, no tracking cookies, and no third-party ad scripts."],"links":[{"href":"https://athousandcarets.com/legal/privacy/","label":"Parent Privacy Policy"},{"href":"https://athousandcarets.com/legal/terms/","label":"Parent Terms of Service"}],"title":"Hindsight is 2020 — Privacy Notice"},{"id":"status-dialog","kind":"dialog","links":[{"href":"/v1/status.json","label":"Raw /v1/status.json"},{"href":"https://athousandcarets.com/status/","label":"aThousandCarets Status"}],"status_url":"/v1/status.json","title":"Hindsight is 2020 — Status"},{"kind":"footer","links":[{"sep":false,"text":"© 2026 "},{"href":"https://athousandcarets.com","label":"aThousandCarets, LLC."},{"dialog":"privacy-dialog","label":"Privacy Notice"},{"dialog":"status-dialog","label":"Status"}]}]};
+(()=>{const SLUG="index",BASE="",VER="db56f735",MEM_LEN=1336,LAYOUT="15eae956",SPEC={"slug":"index","title":"Hindsight is 2020","subtitle":"Uncover the hidden path from bottom Start to top Finish.","default_theme":"basalt","footer":"© 2026 aThousandCarets, LLC. · Privacy Notice · Status","leaderboard_url":"/api/v1/leaderboard","status_messages":["Tap Start ▲ to begin.","Path uncovered — keep exploring adjacent fog.","Void hit — wall marked!","Blocked — choose a cell adjacent to revealed path.","Path complete!","Out of lives — 3 voids hit in Ironman!"],"themes":[{"id":"basalt","label":"Warm Basalt","scheme":"dark"},{"id":"oled","label":"Black Label OLED","scheme":"dark"},{"id":"linen","label":"Sunlit Linen","scheme":"light"}],"nodes":[{"actions":[{"action":"open_dialog","kind":"button","label":"Board","val":"leaderboard-dialog"},{"action":"cycle_theme","kind":"button","label":"Theme"},{"action":"open_dialog","kind":"button","label":"?","val":"rules-dialog"}],"kind":"header"},{"children":[{"children":[{"action":"set_mode","kind":"segmented","label":"Puzzle mode","options":[{"active":true,"label":"Daily","value":0},{"active":false,"label":"Practice","value":1}],"wasm_read":"get_mode"},{"action":"set_size","kind":"segmented","label":"Grid size","options":[{"active":true,"label":"5×5","value":5},{"active":false,"label":"7×7","value":7},{"active":false,"label":"9×9","value":9}],"wasm_read":"get_size"},{"action":"set_clue_mode","kind":"segmented","label":"Clues","options":[{"active":true,"label":"Classic","value":0},{"active":false,"label":"Tally","value":1}],"wasm_read":"get_clue_mode"},{"action":"set_twist","kind":"segmented","label":"Rules","options":[{"active":true,"label":"Standard","value":0},{"active":false,"label":"Ironman","value":1}],"wasm_read":"get_twist"},{"action":"new_practice","kind":"button","label":"New Maze","show_when":"is_practice"},{"action":"copy_custom_link","kind":"button","label":"Share Custom","show_when":"is_practice"}],"kind":"toolbar"},{"children":[{"kind":"stat","label":"Moves","value":"0","wasm_read":"get_moves"},{"kind":"stat","label":"Par","value":"0","wasm_read":"get_par"},{"kind":"stat","label":"Voids","value":"0","wasm_read":"get_voids"},{"kind":"stat","label":"Streak","value":"0","wasm_read":"get_streak"},{"kind":"stat","label":"Biggest Streak","value":"0","wasm_read":"get_best_streak"},{"kind":"stat","label":"Best","value":"—","wasm_read":"local_pb"}],"kind":"hud"},{"click_action":"reveal_cell","id":"maze-grid","kind":"grid","size":5,"tallies":true},{"kind":"status_bar","text":"Tap Start ▲ to begin."},{"children":[{"action":"toggle_unprobed","kind":"button","label":"Toggle Unprobed"},{"action":"start_replay","kind":"button","label":"Replay Reveal (5s)"},{"action":"copy_share","kind":"button","label":"Copy Share Card","primary":true},{"action":"copy_challenge","kind":"button","label":"Challenge a Friend","primary":true},{"action":"submit_leaderboard","kind":"button","label":"Submit to Daily Board","primary":true,"show_when":"is_daily_won"}],"kind":"row","show_when":"is_finished"}],"kind":"panel","label":"Fog-of-war maze puzzle"},{"id":"rules-dialog","kind":"dialog","lines":["Uncover the hidden winding path from bottom Start (▲) to top Finish (★).","You can only probe fog cells orthogonally adjacent to a revealed path cell.","Void cells (×) mark walls along the path; match or beat Par for a clean run.","Clues — Classic hides counts, while Tally displays each row and column's path cell counts so you can deduce safe moves.","Rules — Standard allows unlimited voids, while Ironman gives you 3 lives (hitting 3 voids ends the run).","Vs. Friends — Use Challenge a Friend after a run or Share Custom in Practice to share an exact seed link."],"title":"How to Play Hindsight is 2020"},{"id":"leaderboard-dialog","kind":"dialog","leaderboard_url":"/api/v1/leaderboard","lines":["Verified daily runs ranked by fewest moves, fewest voids, and highest streak."],"title":"Daily Leaderboard"},{"id":"privacy-dialog","kind":"dialog","lines":["Hindsight is 2020 runs 100% on-device in WebAssembly. Your daily & practice boards, streaks, and theme preferences stay in your browser's localStorage and never leave your device.","Submitting to the Daily Leaderboard is strictly explicit opt-in: only when you choose to submit does your browser send your chosen anonymous handle and move sequence for anti-cheat verification, with zero accounts, cookies, or IP storage.","No analytics, no tracking cookies, and no third-party ad scripts."],"links":[{"href":"https://athousandcarets.com/legal/privacy/","label":"Parent Privacy Policy"},{"href":"https://athousandcarets.com/legal/terms/","label":"Parent Terms of Service"}],"title":"Hindsight is 2020 — Privacy Notice"},{"id":"status-dialog","kind":"dialog","links":[{"href":"/v1/status.json","label":"Raw /v1/status.json"},{"href":"https://athousandcarets.com/status/","label":"aThousandCarets Status"}],"status_url":"/v1/status.json","title":"Hindsight is 2020 — Status"},{"kind":"footer","links":[{"sep":false,"text":"© 2026 "},{"href":"https://athousandcarets.com","label":"aThousandCarets, LLC."},{"dialog":"privacy-dialog","label":"Privacy Notice"},{"dialog":"status-dialog","label":"Status"}]}]};
 const CAPS={storage:{get(k){try{return localStorage.getItem("kbn_index_"+k);}catch{return null;}},set(k,v){try{localStorage.setItem("kbn_index_"+k,String(v));}catch{void 0;}},del(k){try{localStorage.removeItem("kbn_index_"+k);}catch{void 0;}}},clock:{utcDateKey(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getUTCFullYear()+'-'+p(d.getUTCMonth()+1)+'-'+p(d.getUTCDate());},epochMs:()=>Date.now(),after:(ms,fn)=>setTimeout(fn,ms),raf:(fn)=>requestAnimationFrame(fn),reducedMotion:()=>matchMedia('(prefers-reduced-motion:reduce)').matches},clipboard:{copy(t){return navigator.clipboard?navigator.clipboard.writeText(String(t)).then(()=>true).catch(()=>false):Promise.resolve(false);}},http:{getJson:(u)=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}),postJson:(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})},pwa:{register(){if('serviceWorker'in navigator)navigator.serviceWorker.register("/index.sw.js").catch(()=>void 0);}}};
 function readPrefs(){if(!CAPS.storage)return{};try{const r=CAPS.storage.get('prefs_v1');return r?JSON.parse(r)||{}:{};}catch{return{};}}
 function writePrefs(p){if(!CAPS.storage)return;try{const c=readPrefs();Object.assign(c,p||{});CAPS.storage.set('prefs_v1',JSON.stringify(c));}catch{void 0;}}
@@ -102,6 +102,91 @@ function syncTallies(W,root,mem){
     syncTallyBar(rb,N,rp,rfp,mem,'Row');
   });
 }
+const LB_HANDLE_RE=/^[A-Za-z0-9_-]{1,16}$/;
+function lbMeta(W){
+  return{
+    day:W&&typeof W.get_day_int==='function'?W.get_day_int():Math.floor(Date.now()/86400000),
+    size:W&&typeof W.get_size==='function'?W.get_size():5,
+    clue:W&&typeof W.get_clue_mode==='function'?W.get_clue_mode():0,
+    twist:W&&typeof W.get_twist==='function'?W.get_twist():0
+  };
+}
+function setLbStatus(root,msg){root.querySelectorAll('[data-kbn-status]').forEach(s=>s.textContent=msg);}
+function mountLeaderboardNode(out,url){
+  out.dataset.kbnLeaderboardUrl=url;
+  const bd=el('div','kbn-lb-body','Loading leaderboard...');
+  bd.dataset.kbnLbBody='1';
+  out.appendChild(bd);
+}
+function renderLeaderboardTable(entries){
+  const tbl=el('table','kbn-lb-table');
+  const hd=el('thead',''),hr=el('tr','');
+  for(const col of['Rank','Handle','Moves','Voids','Streak'])hr.appendChild(el('th','',col));
+  hd.appendChild(hr);
+  const tb=el('tbody','');
+  entries.forEach((e,i)=>{
+    const tr=el('tr','');
+    const rk=e&&e.rank!==undefined?e.rank:(i+1);
+    const h=e&&e.handle?e.handle:'—';
+    const mv=e&&e.moves!==undefined?e.moves:'—';
+    const vd=e&&e.voids!==undefined?e.voids:'—';
+    const st=e&&e.best_streak!==undefined?e.best_streak:(e&&e.streak!==undefined?e.streak:'—');
+    for(const v of[rk,h,mv,vd,st])tr.appendChild(el('td','',v));
+    tb.appendChild(tr);
+  });
+  tbl.append(hd,tb);
+  return tbl;
+}
+function loadLeaderboard(d,W){
+  const bd=d&&d.querySelector('[data-kbn-lb-body]');
+  if(!bd)return;
+  const base=d.dataset.kbnLeaderboardUrl||'';
+  if(!base){bd.textContent='Leaderboard not configured.';return;}
+  bd.textContent='Loading leaderboard...';
+  const m=lbMeta(W),sep=base.includes('?')?'&':'?';
+  const u=base+sep+'day='+encodeURIComponent(m.day)+'&size='+encodeURIComponent(m.size)+'&clue='+encodeURIComponent(m.clue)+'&twist='+encodeURIComponent(m.twist);
+  const req=CAPS.http&&CAPS.http.getJson?CAPS.http.getJson(u):fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
+  req.then(j=>{
+    const rows=Array.isArray(j)?j:(j&&Array.isArray(j.entries)?j.entries:[]);
+    if(!rows.length){bd.textContent='No verified runs yet for this board.';return;}
+    bd.replaceChildren(renderLeaderboardTable(rows));
+  }).catch(()=>{bd.textContent='Leaderboard unavailable offline.';});
+}
+function readMoveLog(W){
+  const moves=[];
+  if(W&&W.memory&&typeof W.move_log_ptr==='function'&&typeof W.get_move_log_len==='function'){
+    const ptr=W.move_log_ptr(),len=W.get_move_log_len();
+    if(ptr>=0&&len>0){
+      const buf=new Uint8Array(W.memory.buffer,ptr,len);
+      for(let i=0;i<buf.length;i++)moves.push(buf[i]);
+    }
+  }
+  return moves;
+}
+function submitLeaderboard(W,root){
+  const dlg=document.getElementById('leaderboard-dialog')||document.querySelector('dialog[data-kbn-leaderboard-url]');
+  const url=SPEC.leaderboard_url||(dlg&&dlg.dataset.kbnLeaderboardUrl)||'';
+  if(!url){setLbStatus(root,'Leaderboard not configured.');return;}
+  let handle=readPrefs().handle||'';
+  if(!LB_HANDLE_RE.test(handle)){
+    const raw=typeof window.prompt==='function'?window.prompt('Enter leaderboard handle (1-16 chars: A-Z, 0-9, _ or -):',handle):'';
+    if(raw===null){setLbStatus(root,'Leaderboard submission cancelled.');return;}
+    handle=String(raw).trim();
+    if(!LB_HANDLE_RE.test(handle)){setLbStatus(root,'Invalid handle (use 1-16 letters, numbers, _ or -).');return;}
+  }
+  const m=lbMeta(W),moves=readMoveLog(W);
+  const payload={day:m.day,size:m.size,clue:m.clue,twist:m.twist,handle,moves};
+  setLbStatus(root,'Submitting to leaderboard...');
+  const req=CAPS.http&&CAPS.http.postJson?CAPS.http.postJson(url,payload):fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
+  req.then(res=>{
+    writePrefs({handle});
+    const rk=res&&res.rank!==undefined?res.rank:null;
+    setLbStatus(root,rk!==null?'Submitted! Rank #'+rk:'Submitted to leaderboard!');
+    if(dlg){if(!dlg.open&&dlg.showModal)dlg.showModal();loadLeaderboard(dlg,W);}
+  }).catch(err=>{
+    setLbStatus(root,'Leaderboard submit failed: '+(err&&err.message?err.message:'offline'));
+  });
+}
 const KINDS=['fog','fog_reachable','start_beacon','path','start_path','finish','void','hindsight_path','hindsight_solid'];
 const GLYPHS=['','•','▲','·','▲','★','×','∘',''];
 const STATUS_MSG=['Tap Start ▲ to begin.','Path uncovered — keep exploring adjacent fog.','Void hit — wall marked!','Blocked — choose a cell adjacent to revealed path.','Path complete!'];
@@ -187,6 +272,7 @@ function mountNode(nd){
   else if(k==='disclosure'){out=el('details','');out.append(el('summary','',nd.summary||'More'));for(const c of(nd.children||[]))out.appendChild(mountNode(c));}
   else if(k==='dialog'){out=el('dialog','kbn-dialog');if(nd.id)out.id=nd.id;if(nd.title)out.appendChild(el('h2','',nd.title));for(const ln of(nd.lines||[]))out.appendChild(el('p','',ln));
     if(nd.status_url){out.dataset.kbnStatusUrl=nd.status_url;const sb=el('pre','kbn-status-bar','Loading status...');sb.dataset.kbnStatusBody='1';out.appendChild(sb);}
+    if(nd.leaderboard_url)mountLeaderboardNode(out,nd.leaderboard_url);
     if(Array.isArray(nd.links)&&nd.links.length){const dl=el('div','kbn-dialog-links');for(const l of nd.links)dl.appendChild(mkLink(l));out.appendChild(dl);}
     const cb=el('button','kbn-btn','Close');cb.type='button';cb.dataset.kbnAction='close_dialog';out.appendChild(cb);}
   else if(k==='footer'){out=el('footer','kbn-footer');if(Array.isArray(nd.links)&&nd.links.length){nd.links.forEach((it,idx)=>{if(idx>0&&it.sep!==false&&nd.links[idx-1].sep!==false)out.appendChild(document.createTextNode(' · '));out.appendChild(mkLink(it));});}else out.textContent=SPEC.footer||nd.text||'';}
@@ -213,12 +299,13 @@ async function boot(){
     const b=e.target.closest&&e.target.closest('[data-kbn-action]');if(!b)return;
     const act=b.dataset.kbnAction;
     if(act==='cycle_theme')cycleTheme();
-    else if(act==='open_dialog'){const d=document.getElementById(b.dataset.kbnVal||'');if(d&&d.showModal){d.showModal();const su=d.dataset.kbnStatusUrl,sb=d.querySelector('[data-kbn-status-body]');
+    else if(act==='open_dialog'){const d=document.getElementById(b.dataset.kbnVal||'');if(d&&d.showModal){d.showModal();if(d.dataset.kbnLeaderboardUrl)loadLeaderboard(d,W);const su=d.dataset.kbnStatusUrl,sb=d.querySelector('[data-kbn-status-body]');
       if(su&&sb&&CAPS.http){CAPS.http.getJson(su).then(j=>{sb.textContent=j&&typeof j==='object'?['status: '+(j.status||j.state||'ok'),j.version?'version: '+j.version:'',j.updated_at?'updated: '+j.updated_at:''].filter(Boolean).join('\n')||JSON.stringify(j,null,2):String(j);}).catch(()=>{sb.textContent='Status unavailable offline.';});}}}
     else if(act==='close_dialog'){const d=b.closest('dialog');if(d&&d.close)d.close();}
     else if(act==='start_replay')runSweep(W,root);
     else if(act==='copy_share'&&W&&CAPS.clipboard){const txt=(SPEC.title||SLUG)+' ['+(W.get_size?W.get_size():5)+'×'+(W.get_size?W.get_size():5)+'] '+(W.get_moves?W.get_moves():0)+'/'+(W.get_par?W.get_par():0)+' Streak:'+(W.get_streak?W.get_streak():0);
       CAPS.clipboard.copy(txt).then(ok=>{root.querySelectorAll('[data-kbn-status]').forEach(s=>s.textContent=ok?'Share card copied!':txt);});}
+    else if(act==='submit_leaderboard'&&W){submitLeaderboard(W,root);}
     else if(W&&typeof W[act]==='function'){
       if(act==='guess_letter'&&CAPS.audio)CAPS.audio.tone(520,35,0.03);
       if(act==='set_mode'||act==='set_size'||act==='set_clue_mode'||act==='set_twist'){saveSlot(W);W[act](Number(b.dataset.kbnVal||0));if(!loadSlot(W))saveSlot(W);}

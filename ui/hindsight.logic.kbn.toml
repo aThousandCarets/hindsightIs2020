@@ -46,10 +46,15 @@ elem = "u8"
 len = 9
 
 [[buffers]]
+name = "move_log"
+elem = "u8"
+len = 81
+
+[[buffers]]
 name = "meta"
 elem = "i32"
 len = 24
-# meta: 0=size, 1=plen, 2=start, 3=finish, 4=moves, 5=par, 6=streak, 7=best, 8=void_hits, 9=won, 10=mode(0=daily,1=practice,2=custom), 11=day_int, 12=hindsight_row(-1=none), 13=fog_phase, 14=status_code, 15=nonce, 16=clue_mode(0=Classic,1=Tally), 17=twist(0=Standard,1=Ironman), 18=lost, 19=active_seed, 20=custom_seed, 21=lives_max
+# meta: 0=size, 1=plen, 2=start, 3=finish, 4=moves, 5=par, 6=streak, 7=best, 8=void_hits, 9=won, 10=mode(0=daily,1=practice,2=custom), 11=day_int, 12=hindsight_row(-1=none), 13=fog_phase, 14=status_code, 15=nonce, 16=clue_mode(0=Classic,1=Tally), 17=twist(0=Standard,1=Ironman), 18=lost, 19=active_seed, 20=custom_seed, 21=lives_max, 22=move_log_len
 
 [[functions]]
 name = "is_chordless"
@@ -249,6 +254,7 @@ meta[18] = 0;
 meta[19] = seed;
 meta[21] = 0;
 if meta[17] != 0 { meta[21] = 3; }
+meta[22] = 0;
 refresh_grid();
 return plen;
 """
@@ -327,6 +333,7 @@ set is_f = is_p != 0 && idx == meta[3];
 set out = fsm_step(game_reveal, fsm_init(game_reveal), event(game_reveal, reveal),
   can_reveal = allowed, is_path = is_p, is_finish = is_f);
 if out == state(game_reveal, blocked) { meta[14] = 3; return out; }
+if meta[22] < 81 { move_log[meta[22]] = idx; meta[22] = meta[22] + 1; }
 revealed[idx] = 1;
 meta[4] = meta[4] + 1;
 if is_p != 0 {
@@ -523,3 +530,21 @@ name = "is_ironman"
 params = []
 export = true
 body = "return meta[17] != 0;"
+
+[[functions]]
+name = "get_move_log_len"
+params = []
+export = true
+body = "return meta[22];"
+
+[[functions]]
+name = "get_day_int"
+params = []
+export = true
+body = "return meta[11];"
+
+[[functions]]
+name = "is_daily_won"
+params = []
+export = true
+body = "return meta[10] == 0 && meta[9] != 0;"

@@ -1,8 +1,13 @@
 [app]
 slug = "index"
 title = "Hindsight is 2020"
+short_name = "Hindsight"
 subtitle = "Uncover the hidden path from bottom Start to top Finish."
 description = "Uncover the hidden winding path from bottom Start to top Finish in this daily fog-of-war maze puzzle."
+canonical_url = "https://hindsightis2020.us/"
+og_image = "https://hindsightis2020.us/icon-any-512.png"
+icons = true
+ssr_hero = true
 author = "M. Dale"
 copyright = "© 2026 aThousandCarets, LLC. All rights reserved."
 default_theme = "basalt"
@@ -13,6 +18,7 @@ ignore_specs = ["ci_pipeline.kbn", "site_shell.kbn"]
 capabilities = ["storage", "clock", "clipboard", "http", "pwa"]
 connect_src = ["https://feedback.athousandcarets.com"]
 challenge_links = true
+leaderboard_url = "/api/v1/leaderboard"
 status_messages = [
   "Tap Start ▲ to begin.",
   "Path uncovered — keep exploring adjacent fog.",
@@ -107,6 +113,7 @@ vars = { bg = "#f6f3ea", card = "#fffdf8", ink = "#17231e", muted = "#46544c", r
 [[nodes]]
 kind = "header"
 actions = [
+  { kind = "button", label = "Board", action = "open_dialog", val = "leaderboard-dialog" },
   { kind = "button", label = "Theme", action = "cycle_theme" },
   { kind = "button", label = "?", action = "open_dialog", val = "rules-dialog" }
 ]
@@ -150,7 +157,8 @@ children = [
     { kind = "button", label = "Toggle Unprobed", action = "toggle_unprobed" },
     { kind = "button", label = "Replay Reveal (5s)", action = "start_replay" },
     { kind = "button", label = "Copy Share Card", action = "copy_share", primary = true },
-    { kind = "button", label = "Challenge a Friend", action = "copy_challenge", primary = true }
+    { kind = "button", label = "Challenge a Friend", action = "copy_challenge", primary = true },
+    { kind = "button", label = "Submit to Daily Board", action = "submit_leaderboard", show_when = "is_daily_won", primary = true }
   ] }
 ]
 
@@ -169,10 +177,20 @@ lines = [
 
 [[nodes]]
 kind = "dialog"
+id = "leaderboard-dialog"
+title = "Daily Leaderboard"
+leaderboard_url = "/api/v1/leaderboard"
+lines = [
+  "Verified daily runs ranked by fewest moves, fewest voids, and highest streak."
+]
+
+[[nodes]]
+kind = "dialog"
 id = "privacy-dialog"
 title = "Hindsight is 2020 — Privacy Notice"
 lines = [
   "Hindsight is 2020 runs 100% on-device in WebAssembly. Your daily & practice boards, streaks, and theme preferences stay in your browser's localStorage and never leave your device.",
+  "Submitting to the Daily Leaderboard is strictly explicit opt-in: only when you choose to submit does your browser send your chosen anonymous handle and move sequence for anti-cheat verification, with zero accounts, cookies, or IP storage.",
   "No analytics, no tracking cookies, and no third-party ad scripts."
 ]
 links = [
