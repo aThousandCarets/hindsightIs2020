@@ -33,7 +33,7 @@ alias = "app_select"
 file = "../specs/app_select_policy.kbn"
 [[specs]]
 alias = "daily_streak"
-file = "../specs/daily_streak_policy.kbn"
+file = "std:core/daily_streak_policy"
 [[specs]]
 alias = "feedback_ctrl"
 file = "../specs/feedback_ctrl_policy.kbn"
@@ -75,7 +75,7 @@ alias = "pwa_sw"
 file = "../specs/pwa_sw_policy.kbn"
 [[specs]]
 alias = "release_banner"
-file = "../specs/release_banner_policy.kbn"
+file = "std:ui/release_banner_policy"
 [[specs]]
 alias = "release_notice"
 file = "../specs/release_notice_policy.kbn"
