@@ -1,5 +1,6 @@
-// Pure ES module daily maze generator & replay verifier for 000-hindsight-is-2020.
-// Matches ui/hindsight.logic.kbn.toml and specs/{maze_search_policy,game_reveal_policy}.kbn bit-for-bit.
+// Daily maze generator & replay verifier for 000-hindsight-is-2020 (matches index.wasm bit-for-bit).
+import { step as stepPayload } from './koban_gen/w2_replay_payload_gate.mjs';
+import { step as stepOutcome } from './koban_gen/w2_replay_outcome_policy.mjs';
 
 function isChordless(n, inPath, cur, nxt) {
   if (inPath[nxt] !== 0) return false;
@@ -13,20 +14,13 @@ function isChordless(n, inPath, cur, nxt) {
 }
 
 export function dailySeed(dayInt, n, clue, twist) {
-  return (
-    Math.imul(dayInt | 0, 2654435761) ^ (n | 0) ^
-    Math.imul(clue | 0, 1597334677) ^ Math.imul(twist | 0, 3812015801)
-  ) >>> 0;
+  return (Math.imul(dayInt | 0, 2654435761) ^ (n | 0) ^ Math.imul(clue | 0, 1597334677) ^ Math.imul(twist | 0, 3812015801)) >>> 0;
 }
 
 export function generateDailyMaze(dayInt, n, clue, twist) {
   const seed = dailySeed(dayInt, n, clue, twist);
   let rng = seed === 0 ? 0x6d2b79f5 : seed;
-  const nextRng = () => {
-    rng = (rng ^ (rng << 13)) >>> 0;
-    rng = (rng ^ (rng >>> 17)) >>> 0;
-    return (rng = (rng ^ (rng << 5)) >>> 0);
-  };
+  const nextRng = () => { rng = (rng ^ (rng << 13)) >>> 0; rng = (rng ^ (rng >>> 17)) >>> 0; return (rng = (rng ^ (rng << 5)) >>> 0); };
   const minLen = n === 9 ? 18 : n === 7 ? 12 : n + 2, maxLen = n * 3;
   const path = new Int32Array(81), inPath = new Uint8Array(81);
   let startCol = 0, cur = 0, plen = 0;
@@ -80,31 +74,36 @@ function canReveal(n, start, inPath, revealed, won, lost, idx) {
 }
 
 export function replayDailyRun({ day, size, clue, twist, moves }) {
-  if (!Number.isInteger(day) || ![5, 7, 9].includes(size) || (clue !== 0 && clue !== 1) || (twist !== 0 && twist !== 1)) {
-    return { ok: false, moves: 0, voids: 0, best_streak: 0, par: 0, error: 'invalid_params' };
-  }
+  const p = stepPayload('pending', 'check_params', {
+    day_ok: Number.isInteger(day), size_ok: size === 5 || size === 7 || size === 9,
+    clue_ok: clue === 0 || clue === 1, twist_ok: twist === 0 || twist === 1,
+  }).next;
+  if (p !== 'params_ok') return { ok: false, moves: 0, voids: 0, best_streak: 0, par: 0, error: p };
   const maze = generateDailyMaze(day, size, clue, twist);
-  if (!Array.isArray(moves) || moves.length === 0 || moves.length > size * size) {
-    return { ok: false, moves: 0, voids: 0, best_streak: 0, par: maze.par, error: 'invalid_moves' };
-  }
+  const isArr = Array.isArray(moves);
+  const m = stepPayload(p, 'check_moves', {
+    moves_array: isArr, moves_nonempty: isArr && moves.length > 0, moves_in_bounds: isArr && moves.length <= size * size,
+  }).next;
+  if (m !== 'moves_ok') return { ok: false, moves: 0, voids: 0, best_streak: 0, par: maze.par, error: m };
   const revealed = new Uint8Array(size * size);
   let count = 0, voids = 0, streak = 0, best = 0, won = false, lost = false;
   for (const idx of moves) {
-    if (!Number.isInteger(idx) || !canReveal(size, maze.start, maze.inPath, revealed, won, lost, idx)) {
-      return { ok: false, moves: count, voids, best_streak: best, par: maze.par, error: 'illegal_move' };
-    }
+    const okInt = Number.isInteger(idx);
+    const res = stepOutcome('pending', 'eval_move', {
+      idx_int: okInt, can_reveal: okInt && canReveal(size, maze.start, maze.inPath, revealed, won, lost, idx),
+      in_path: okInt && Boolean(maze.inPath[idx]), is_finish: idx === maze.finish,
+      ironman: twist === 1, voids_hit_limit: voids + 1 >= 3,
+    }).next;
+    if (res === 'illegal_move') return { ok: false, moves: count, voids, best_streak: best, par: maze.par, error: res };
     revealed[idx] = 1; count++;
-    if (maze.inPath[idx]) {
+    if (res === 'path_step' || res === 'path_finish') {
       if (++streak > best) best = streak;
-      if (idx === maze.finish) won = true;
+      if (res === 'path_finish') won = true;
     } else {
       streak = 0; voids++;
-      if (twist === 1 && voids >= 3) {
-        lost = true;
-        return { ok: false, moves: count, voids, best_streak: best, par: maze.par, error: 'ironman_lost' };
-      }
+      if (res === 'ironman_lost') { lost = true; return { ok: false, moves: count, voids, best_streak: best, par: maze.par, error: res }; }
     }
   }
-  if (!won) return { ok: false, moves: count, voids, best_streak: best, par: maze.par, error: 'incomplete_run' };
-  return { ok: true, moves: count, voids, best_streak: best, par: maze.par, error: null };
+  const end = stepOutcome('pending', 'finalize', { won }).next;
+  return { ok: end === 'ok', moves: count, voids, best_streak: best, par: maze.par, error: end === 'ok' ? null : end };
 }

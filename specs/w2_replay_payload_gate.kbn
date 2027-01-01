@@ -1,0 +1,70 @@
+@W2ReplayPayloadGate
+  $day_ok: bool = false
+  $size_ok: bool = false
+  $clue_ok: bool = false
+  $twist_ok: bool = false
+  $moves_array: bool = false
+  $moves_nonempty: bool = false
+  $moves_in_bounds: bool = false
+
+  #pending -> check_params [!$day_ok] -> #invalid_params [final]
+  #pending -> check_params [$day_ok && !$size_ok] -> #invalid_params [final]
+  #pending -> check_params [$day_ok && $size_ok && !$clue_ok] -> #invalid_params [final]
+  #pending -> check_params [$day_ok && $size_ok && $clue_ok && !$twist_ok] -> #invalid_params [final]
+  #pending -> check_params [$day_ok && $size_ok && $clue_ok && $twist_ok] -> #params_ok
+  #pending -> check_moves -> ~disable
+
+  #params_ok -> check_params -> ~disable
+  #params_ok -> check_moves [!$moves_array] -> #invalid_moves [final]
+  #params_ok -> check_moves [$moves_array && !$moves_nonempty] -> #invalid_moves [final]
+  #params_ok -> check_moves [$moves_array && $moves_nonempty && !$moves_in_bounds] -> #invalid_moves [final]
+  #params_ok -> check_moves [$moves_array && $moves_nonempty && $moves_in_bounds] -> #moves_ok [final]
+
+test "valid params and bounded moves pass both gates" {
+  set $day_ok = true
+  set $size_ok = true
+  set $clue_ok = true
+  set $twist_ok = true
+  send check_params
+  expect state #params_ok
+  expect final false
+  set $moves_array = true
+  set $moves_nonempty = true
+  set $moves_in_bounds = true
+  send check_moves
+  expect state #moves_ok
+  expect final true
+}
+
+test "bad size rejects params immediately" {
+  set $day_ok = true
+  set $size_ok = false
+  set $clue_ok = true
+  set $twist_ok = true
+  send check_params
+  expect state #invalid_params
+  expect final true
+}
+
+test "oversized move list rejects at moves gate" {
+  set $day_ok = true
+  set $size_ok = true
+  set $clue_ok = true
+  set $twist_ok = true
+  send check_params
+  set $moves_array = true
+  set $moves_nonempty = true
+  set $moves_in_bounds = false
+  send check_moves
+  expect state #invalid_moves
+  expect final true
+}
+
+prop "seeded param gate always valid" seed = 131 trials = 120 {
+  gen $day_ok in bool
+  gen $size_ok in bool
+  gen $clue_ok in bool
+  gen $twist_ok in bool
+  send check_params
+  expect valid
+}

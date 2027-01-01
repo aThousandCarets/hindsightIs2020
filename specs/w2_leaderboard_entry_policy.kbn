@@ -1,0 +1,65 @@
+@W2LeaderboardEntryPolicy
+  $moves_lt: bool = false
+  $moves_eq: bool = false
+  $voids_lt: bool = false
+  $voids_eq: bool = false
+  $streak_gt: bool = false
+  $streak_eq: bool = false
+  $ts_lt: bool = false
+  $ts_eq: bool = false
+  $has_prev: bool = false
+  $candidate_better: bool = false
+
+  #pending -> compare [$moves_lt] -> #candidate_better [final]
+  #pending -> compare [!$moves_lt && !$moves_eq] -> #existing_better [final]
+  #pending -> compare [!$moves_lt && $moves_eq && $voids_lt] -> #candidate_better [final]
+  #pending -> compare [!$moves_lt && $moves_eq && !$voids_lt && !$voids_eq] -> #existing_better [final]
+  #pending -> compare [!$moves_lt && $moves_eq && !$voids_lt && $voids_eq && $streak_gt] -> #candidate_better [final]
+  #pending -> compare [!$moves_lt && $moves_eq && !$voids_lt && $voids_eq && !$streak_gt && !$streak_eq] -> #existing_better [final]
+  #pending -> compare [!$moves_lt && $moves_eq && !$voids_lt && $voids_eq && !$streak_gt && $streak_eq && $ts_lt] -> #candidate_better [final]
+  #pending -> compare [!$moves_lt && $moves_eq && !$voids_lt && $voids_eq && !$streak_gt && $streak_eq && !$ts_lt && $ts_eq] -> #tie [final]
+  #pending -> compare -> #existing_better [final]
+
+  #pending -> upsert [!$has_prev] -> #insert_new [final]
+  #pending -> upsert [$has_prev && $candidate_better] -> #replace_existing [final]
+  #pending -> upsert [$has_prev && !$candidate_better] -> #keep_existing [final]
+
+test "fewer voids breaks moves tie for candidate" {
+  set $moves_eq = true
+  set $voids_lt = true
+  send compare
+  expect state #candidate_better
+  expect final true
+}
+
+test "equal metrics across all tiebreakers yields tie" {
+  set $moves_eq = true
+  set $voids_eq = true
+  set $streak_eq = true
+  set $ts_eq = true
+  send compare
+  expect state #tie
+  expect final true
+}
+
+test "existing handle with better candidate replaces" {
+  set $has_prev = true
+  set $candidate_better = true
+  send upsert
+  expect state #replace_existing
+  expect final true
+}
+
+prop "seeded compare always valid and final" seed = 149 trials = 120 {
+  gen $moves_lt in bool
+  gen $moves_eq in bool
+  gen $voids_lt in bool
+  gen $voids_eq in bool
+  gen $streak_gt in bool
+  gen $streak_eq in bool
+  gen $ts_lt in bool
+  gen $ts_eq in bool
+  send compare
+  expect valid
+  expect final true
+}

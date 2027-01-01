@@ -1,0 +1,59 @@
+@W2ReplayOutcomePolicy
+  $idx_int: bool = false
+  $can_reveal: bool = false
+  $in_path: bool = false
+  $is_finish: bool = false
+  $ironman: bool = false
+  $voids_hit_limit: bool = false
+  $won: bool = false
+
+  #pending -> eval_move [!$idx_int] -> #illegal_move [final]
+  #pending -> eval_move [$idx_int && !$can_reveal] -> #illegal_move [final]
+  #pending -> eval_move [$idx_int && $can_reveal && $in_path && $is_finish] -> #path_finish [final]
+  #pending -> eval_move [$idx_int && $can_reveal && $in_path && !$is_finish] -> #path_step [final]
+  #pending -> eval_move [$idx_int && $can_reveal && !$in_path && $ironman && $voids_hit_limit] -> #ironman_lost [final]
+  #pending -> eval_move [$idx_int && $can_reveal && !$in_path && !$ironman] -> #void_step [final]
+  #pending -> eval_move [$idx_int && $can_reveal && !$in_path && $ironman && !$voids_hit_limit] -> #void_step [final]
+
+  #pending -> finalize [$won] -> #ok [final]
+  #pending -> finalize [!$won] -> #incomplete_run [final]
+
+test "finish path tile produces path_finish" {
+  set $idx_int = true
+  set $can_reveal = true
+  set $in_path = true
+  set $is_finish = true
+  send eval_move
+  expect state #path_finish
+  expect final true
+}
+
+test "third void under ironman loses run" {
+  set $idx_int = true
+  set $can_reveal = true
+  set $in_path = false
+  set $ironman = true
+  set $voids_hit_limit = true
+  send eval_move
+  expect state #ironman_lost
+  expect final true
+}
+
+test "incomplete finalize rejects run" {
+  set $won = false
+  send finalize
+  expect state #incomplete_run
+  expect final true
+}
+
+prop "seeded move eval always valid and final" seed = 137 trials = 120 {
+  gen $idx_int in bool
+  gen $can_reveal in bool
+  gen $in_path in bool
+  gen $is_finish in bool
+  gen $ironman in bool
+  gen $voids_hit_limit in bool
+  send eval_move
+  expect valid
+  expect final true
+}

@@ -1,5 +1,7 @@
 // Cloudflare Pages Function for 000-hindsight-is-2020 daily leaderboards.
 import { replayDailyRun } from './replay.js';
+import { step as stepReqGate } from './koban_gen/w2_leaderboard_request_gate.mjs';
+import { step as stepEntry } from './koban_gen/w2_leaderboard_entry_policy.mjs';
 
 const HANDLE_RE = /^[A-Za-z0-9_-]{1,16}$/;
 const SIZES = new Set([5, 7, 9]);
@@ -20,15 +22,13 @@ function parseIntStrict(v) {
   return NaN;
 }
 
-function validateBoard(raw) {
-  const day = parseIntStrict(raw.day);
-  const size = parseIntStrict(raw.size);
-  const clue = parseIntStrict(raw.clue);
-  const twist = parseIntStrict(raw.twist);
+function parseBoard(raw) {
+  const day = parseIntStrict(raw?.day), size = parseIntStrict(raw?.size);
+  const clue = parseIntStrict(raw?.clue), twist = parseIntStrict(raw?.twist);
   const today = Math.floor(Date.now() / 86400000);
-  if (!Number.isInteger(day) || day < today - 1 || day > today + 1) return null;
-  if (!SIZES.has(size) || (clue !== 0 && clue !== 1) || (twist !== 0 && twist !== 1)) return null;
-  return { day, size, clue, twist };
+  const day_in_window = Number.isInteger(day) && day >= today - 1 && day <= today + 1;
+  const board_valid = SIZES.has(size) && (clue === 0 || clue === 1) && (twist === 0 || twist === 1);
+  return { day, size, clue, twist, day_in_window, board_valid };
 }
 
 function kvKey({ day, size, clue, twist }) {
@@ -36,7 +36,13 @@ function kvKey({ day, size, clue, twist }) {
 }
 
 function compareEntries(a, b) {
-  return a.moves - b.moves || a.voids - b.voids || b.best_streak - a.best_streak || a.ts - b.ts;
+  const res = stepEntry('pending', 'compare', {
+    moves_lt: a.moves < b.moves, moves_eq: a.moves === b.moves,
+    voids_lt: a.voids < b.voids, voids_eq: a.voids === b.voids,
+    streak_gt: a.best_streak > b.best_streak, streak_eq: a.best_streak === b.best_streak,
+    ts_lt: a.ts < b.ts, ts_eq: a.ts === b.ts,
+  }).next;
+  return res === 'candidate_better' ? -1 : res === 'tie' ? 0 : 1;
 }
 
 async function readEntries(kv, key) {
@@ -45,47 +51,49 @@ async function readEntries(kv, key) {
 }
 
 export async function onRequestGet({ request, env }) {
-  if (!env?.HINDSIGHT_LB) return json({ ok: false, error: 'leaderboard_unconfigured' }, 503);
   const sp = new URL(request.url).searchParams;
-  const board = validateBoard({
-    day: sp.get('day'), size: sp.get('size'), clue: sp.get('clue'), twist: sp.get('twist'),
-  });
-  if (!board) return json({ ok: false, error: 'invalid_params' }, 400);
+  const b = parseBoard({ day: sp.get('day'), size: sp.get('size'), clue: sp.get('clue'), twist: sp.get('twist') });
+  const gate = stepReqGate('pending', 'gate_get', {
+    has_kv: Boolean(env?.HINDSIGHT_LB), day_in_window: b.day_in_window, board_valid: b.board_valid,
+  }).next;
+  if (gate !== 'allow_get') return json({ ok: false, error: gate }, gate === 'leaderboard_unconfigured' ? 503 : 400);
+  const board = { day: b.day, size: b.size, clue: b.clue, twist: b.twist };
   const entries = (await readEntries(env.HINDSIGHT_LB, kvKey(board))).sort(compareEntries);
   return json({ ok: true, ...board, entries: entries.slice(0, TOP_LIMIT) });
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!env?.HINDSIGHT_LB) return json({ ok: false, error: 'leaderboard_unconfigured' }, 503);
-  let body;
+  const has_kv = Boolean(env?.HINDSIGHT_LB);
+  if (!has_kv) return json({ ok: false, error: stepReqGate('pending', 'gate_post', { has_kv }).next }, 503);
+  let body = null;
   try {
     body = await request.json();
-  } catch {
-    return json({ ok: false, error: 'invalid_json' }, 400);
+  } catch (err) {
+    body = err ? null : null;
   }
-  if (!body || typeof body !== 'object') return json({ ok: false, error: 'invalid_json' }, 400);
-  const board = validateBoard(body);
-  if (!board) return json({ ok: false, error: 'invalid_params' }, 400);
-  const handle = typeof body.handle === 'string' ? body.handle : '';
-  if (!HANDLE_RE.test(handle)) return json({ ok: false, error: 'invalid_handle' }, 400);
-
-  const run = replayDailyRun({ ...board, moves: body.moves });
-  if (!run.ok) return json({ ok: false, error: run.error || 'invalid_run' }, 400);
-
-  const candidate = {
-    handle, moves: run.moves, voids: run.voids, best_streak: run.best_streak, par: run.par, ts: Date.now(),
-  };
+  const json_ok = Boolean(body && typeof body === 'object');
+  const b = parseBoard(body);
+  const handle = json_ok && typeof body.handle === 'string' ? body.handle : '';
+  const handle_ok = HANDLE_RE.test(handle);
+  const board = { day: b.day, size: b.size, clue: b.clue, twist: b.twist };
+  const run = json_ok && b.day_in_window && b.board_valid && handle_ok
+    ? replayDailyRun({ ...board, moves: body.moves }) : null;
+  const gate = stepReqGate('pending', 'gate_post', {
+    has_kv, json_ok, day_in_window: b.day_in_window, board_valid: b.board_valid,
+    handle_ok, run_ok: Boolean(run?.ok),
+  }).next;
+  if (gate !== 'allow_post') return json({ ok: false, error: gate === 'invalid_run' ? (run?.error || gate) : gate }, 400);
+  const candidate = { handle, moves: run.moves, voids: run.voids, best_streak: run.best_streak, par: run.par, ts: Date.now() };
   const key = kvKey(board);
   const existing = await readEntries(env.HINDSIGHT_LB, key);
   const lower = handle.toLowerCase();
   const prevIdx = existing.findIndex((e) => typeof e?.handle === 'string' && e.handle.toLowerCase() === lower);
-  let kept = candidate;
-  if (prevIdx >= 0) {
-    kept = compareEntries(candidate, existing[prevIdx]) < 0 ? candidate : existing[prevIdx];
-    existing[prevIdx] = kept;
-  } else {
-    existing.push(candidate);
-  }
+  const action = stepEntry('pending', 'upsert', {
+    has_prev: prevIdx >= 0, candidate_better: prevIdx >= 0 && compareEntries(candidate, existing[prevIdx]) < 0,
+  }).next;
+  const kept = action === 'keep_existing' ? existing[prevIdx] : candidate;
+  if (action === 'insert_new') existing.push(candidate);
+  else if (action === 'replace_existing') existing[prevIdx] = candidate;
   existing.sort(compareEntries);
   const capped = existing.slice(0, MAX_STORED);
   await env.HINDSIGHT_LB.put(key, JSON.stringify(capped), { expirationTtl: TTL_SECONDS });

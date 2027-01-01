@@ -1,0 +1,62 @@
+@W2LeaderboardRequestGate
+  $has_kv: bool = false
+  $json_ok: bool = false
+  $day_in_window: bool = false
+  $board_valid: bool = false
+  $handle_ok: bool = false
+  $run_ok: bool = false
+
+  #pending -> gate_get [!$has_kv] -> #leaderboard_unconfigured [final]
+  #pending -> gate_get [$has_kv && !$day_in_window] -> #invalid_params [final]
+  #pending -> gate_get [$has_kv && $day_in_window && !$board_valid] -> #invalid_params [final]
+  #pending -> gate_get [$has_kv && $day_in_window && $board_valid] -> #allow_get [final]
+
+  #pending -> gate_post [!$has_kv] -> #leaderboard_unconfigured [final]
+  #pending -> gate_post [$has_kv && !$json_ok] -> #invalid_json [final]
+  #pending -> gate_post [$has_kv && $json_ok && !$day_in_window] -> #invalid_params [final]
+  #pending -> gate_post [$has_kv && $json_ok && $day_in_window && !$board_valid] -> #invalid_params [final]
+  #pending -> gate_post [$has_kv && $json_ok && $day_in_window && $board_valid && !$handle_ok] -> #invalid_handle [final]
+  #pending -> gate_post [$has_kv && $json_ok && $day_in_window && $board_valid && $handle_ok && !$run_ok] -> #invalid_run [final]
+  #pending -> gate_post [$has_kv && $json_ok && $day_in_window && $board_valid && $handle_ok && $run_ok] -> #allow_post [final]
+
+test "missing kv fails get with unconfigured" {
+  set $has_kv = false
+  send gate_get
+  expect state #leaderboard_unconfigured
+  expect final true
+}
+
+test "bad handle fails post after board check" {
+  set $has_kv = true
+  set $json_ok = true
+  set $day_in_window = true
+  set $board_valid = true
+  set $handle_ok = false
+  send gate_post
+  expect state #invalid_handle
+  expect final true
+}
+
+test "all checks green allows post" {
+  set $has_kv = true
+  set $json_ok = true
+  set $day_in_window = true
+  set $board_valid = true
+  set $handle_ok = true
+  set $run_ok = true
+  send gate_post
+  expect state #allow_post
+  expect final true
+}
+
+prop "seeded post gate always valid and final" seed = 139 trials = 120 {
+  gen $has_kv in bool
+  gen $json_ok in bool
+  gen $day_in_window in bool
+  gen $board_valid in bool
+  gen $handle_ok in bool
+  gen $run_ok in bool
+  send gate_post
+  expect valid
+  expect final true
+}
