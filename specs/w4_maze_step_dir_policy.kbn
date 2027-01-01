@@ -1,0 +1,61 @@
+@W4MazeStepDirPolicy
+  $d_up: bool = false
+  $d_left: bool = false
+  $d_right: bool = false
+  $can_up: bool = false
+  $can_left: bool = false
+  $can_right: bool = false
+  $can_down: bool = false
+
+  #pending -> pick_dir [$d_up && $can_up] -> #step_up [final]
+  #pending -> pick_dir [$d_up && !$can_up] -> #out_of_bounds [final]
+  #pending -> pick_dir [!$d_up && $d_left && $can_left] -> #step_left [final]
+  #pending -> pick_dir [!$d_up && $d_left && !$can_left] -> #out_of_bounds [final]
+  #pending -> pick_dir [!$d_up && !$d_left && $d_right && $can_right] -> #step_right [final]
+  #pending -> pick_dir [!$d_up && !$d_left && $d_right && !$can_right] -> #out_of_bounds [final]
+  #pending -> pick_dir [!$d_up && !$d_left && !$d_right && $can_down] -> #step_down [final]
+  #pending -> pick_dir [!$d_up && !$d_left && !$d_right && !$can_down] -> #out_of_bounds [final]
+
+test "up within bounds returns step_up" {
+  set $d_up = true
+  set $can_up = true
+  send pick_dir
+  expect state #step_up
+  expect final true
+}
+
+test "up at top edge returns out_of_bounds" {
+  set $d_up = true
+  set $can_up = false
+  send pick_dir
+  expect state #out_of_bounds
+  expect final true
+}
+
+test "right within bounds returns step_right" {
+  set $d_right = true
+  set $can_right = true
+  send pick_dir
+  expect state #step_right
+  expect final true
+}
+
+test "down within bounds returns step_down" {
+  set $can_down = true
+  send pick_dir
+  expect state #step_down
+  expect final true
+}
+
+prop "seeded step dir policy always valid and final" seed = 181 trials = 120 {
+  gen $d_up in bool
+  gen $d_left in bool
+  gen $d_right in bool
+  gen $can_up in bool
+  gen $can_left in bool
+  gen $can_right in bool
+  gen $can_down in bool
+  send pick_dir
+  expect valid
+  expect final true
+}

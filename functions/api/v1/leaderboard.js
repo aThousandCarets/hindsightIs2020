@@ -3,6 +3,8 @@ import { replayDailyRun } from './replay.js';
 import { step as stepReqGate } from './koban_gen/w2_leaderboard_request_gate.mjs';
 import { step as stepEntry } from './koban_gen/w2_leaderboard_entry_policy.mjs';
 import { step as stepHttp } from './koban_gen/w3_leaderboard_http_policy.mjs';
+import { step as stepParse } from './koban_gen/w4_leaderboard_parse_policy.mjs';
+import { step as stepPost } from './koban_gen/w4_leaderboard_post_policy.mjs';
 
 const HANDLE_RE = /^[A-Za-z0-9_-]{1,16}$/;
 const SIZES = new Set([5, 7, 9]);
@@ -11,17 +13,25 @@ const HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Cont
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: HEADERS });
 const kvKey = ({ day, size, clue, twist }) => `lb:v1:${day}:${size}:${clue}:${twist}`;
-const parseIntStrict = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? v : NaN)
-  : typeof v === 'string' && /^-?\d+$/.test(v.trim()) ? Number(v.trim()) : NaN);
+function parseIntStrict(v) {
+  const is_str = typeof v === 'string', trimmed = is_str ? v.trim() : '';
+  const cls = stepParse('pending', 'classify_int', {
+    is_num: typeof v === 'number', is_int: Number.isInteger(v), is_str, matches_int: is_str && /^-?\d+$/.test(trimmed),
+  }).next;
+  return cls === 'use_number' ? v : cls === 'parse_string' ? Number(trimmed) : NaN;
+}
 
 function parseBoard(raw) {
   const day = parseIntStrict(raw?.day), size = parseIntStrict(raw?.size);
   const clue = parseIntStrict(raw?.clue), twist = parseIntStrict(raw?.twist);
   const today = Math.floor(Date.now() / 86400000);
+  const board_valid = stepParse('pending', 'check_board', {
+    size_ok: SIZES.has(size), clue_ok: clue === 0 || clue === 1, twist_ok: twist === 0 || twist === 1,
+  }).next === 'valid_board';
   return {
     board: { day, size, clue, twist },
     day_in_window: Number.isInteger(day) && day >= today - 1 && day <= today + 1,
-    board_valid: SIZES.has(size) && (clue === 0 || clue === 1) && (twist === 0 || twist === 1),
+    board_valid,
   };
 }
 
@@ -66,8 +76,8 @@ export async function onRequestPost({ request, env }) {
   const { board, day_in_window, board_valid } = parseBoard(body);
   const handle = json_ok && typeof body.handle === 'string' ? body.handle : '';
   const handle_ok = HANDLE_RE.test(handle);
-  const run = has_kv && json_ok && day_in_window && board_valid && handle_ok
-    ? replayDailyRun({ ...board, moves: body.moves }) : null;
+  const doReplay = stepPost('pending', 'should_replay', { has_kv, json_ok, day_in_window, board_valid, handle_ok }).next === 'run_replay';
+  const run = doReplay ? replayDailyRun({ ...board, moves: body.moves }) : null;
   const gate = stepReqGate('pending', 'gate_post', {
     has_kv, json_ok, day_in_window, board_valid, handle_ok, run_ok: Boolean(run?.ok),
   }).next;
@@ -85,5 +95,6 @@ export async function onRequestPost({ request, env }) {
   const capped = existing.sort(compareEntries).slice(0, MAX_STORED);
   await env.HINDSIGHT_LB.put(key, JSON.stringify(capped), { expirationTtl: TTL_SECONDS });
   const idx = capped.findIndex((e) => e.handle.toLowerCase() === lower);
-  return json({ ok: true, rank: idx >= 0 ? idx + 1 : null, entry: kept, entries: capped.slice(0, TOP_LIMIT) });
+  const rankCls = stepPost('pending', 'classify_rank', { found_in_capped: idx >= 0, in_top_limit: idx >= 0 && idx < TOP_LIMIT }).next;
+  return json({ ok: true, rank: rankCls === 'unranked' ? null : idx + 1, entry: kept, entries: capped.slice(0, TOP_LIMIT) });
 }

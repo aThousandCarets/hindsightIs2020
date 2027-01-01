@@ -1,0 +1,75 @@
+@W4LeaderboardPostPolicy
+  $has_kv: bool = false
+  $json_ok: bool = false
+  $day_in_window: bool = false
+  $board_valid: bool = false
+  $handle_ok: bool = false
+  $found_in_capped: bool = false
+  $in_top_limit: bool = false
+
+  #pending -> should_replay [$has_kv && $json_ok && $day_in_window && $board_valid && $handle_ok] -> #run_replay [final]
+  #pending -> should_replay [!$has_kv] -> #skip_replay [final]
+  #pending -> should_replay [$has_kv && !$json_ok] -> #skip_replay [final]
+  #pending -> should_replay [$has_kv && $json_ok && !$day_in_window] -> #skip_replay [final]
+  #pending -> should_replay [$has_kv && $json_ok && $day_in_window && !$board_valid] -> #skip_replay [final]
+  #pending -> should_replay [$has_kv && $json_ok && $day_in_window && $board_valid && !$handle_ok] -> #skip_replay [final]
+
+  #pending -> classify_rank [$found_in_capped && $in_top_limit] -> #ranked_top [final]
+  #pending -> classify_rank [$found_in_capped && !$in_top_limit] -> #ranked_stored [final]
+  #pending -> classify_rank [!$found_in_capped] -> #unranked [final]
+
+test "all prechecks green returns run_replay" {
+  set $has_kv = true
+  set $json_ok = true
+  set $day_in_window = true
+  set $board_valid = true
+  set $handle_ok = true
+  send should_replay
+  expect state #run_replay
+  expect final true
+}
+
+test "bad handle skips replay" {
+  set $has_kv = true
+  set $json_ok = true
+  set $day_in_window = true
+  set $board_valid = true
+  set $handle_ok = false
+  send should_replay
+  expect state #skip_replay
+  expect final true
+}
+
+test "found entry within top limit returns ranked_top" {
+  set $found_in_capped = true
+  set $in_top_limit = true
+  send classify_rank
+  expect state #ranked_top
+  expect final true
+}
+
+test "missing entry returns unranked" {
+  set $found_in_capped = false
+  send classify_rank
+  expect state #unranked
+  expect final true
+}
+
+prop "seeded should_replay always valid and final" seed = 211 trials = 120 {
+  gen $has_kv in bool
+  gen $json_ok in bool
+  gen $day_in_window in bool
+  gen $board_valid in bool
+  gen $handle_ok in bool
+  send should_replay
+  expect valid
+  expect final true
+}
+
+prop "seeded classify_rank always valid and final" seed = 223 trials = 80 {
+  gen $found_in_capped in bool
+  gen $in_top_limit in bool
+  send classify_rank
+  expect valid
+  expect final true
+}

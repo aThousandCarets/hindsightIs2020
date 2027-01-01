@@ -1,0 +1,53 @@
+@W4MazeAttemptPolicy
+  $at_top: bool = false
+  $meets_min: bool = false
+  $last_attempt: bool = false
+
+  #pending -> check_attempt [$at_top && $meets_min] -> #accept_maze [final]
+  #pending -> check_attempt [$at_top && !$meets_min && !$last_attempt] -> #retry_attempt [final]
+  #pending -> check_attempt [$at_top && !$meets_min && $last_attempt] -> #accept_short [final]
+  #pending -> check_attempt [!$at_top && !$last_attempt] -> #retry_attempt [final]
+  #pending -> check_attempt [!$at_top && $last_attempt] -> #fallback_straight [final]
+
+test "top row meeting min length accepts maze" {
+  set $at_top = true
+  set $meets_min = true
+  send check_attempt
+  expect state #accept_maze
+  expect final true
+}
+
+test "short top before final attempt retries" {
+  set $at_top = true
+  set $meets_min = false
+  set $last_attempt = false
+  send check_attempt
+  expect state #retry_attempt
+  expect final true
+}
+
+test "short top on final attempt accepts short without fallback" {
+  set $at_top = true
+  set $meets_min = false
+  set $last_attempt = true
+  send check_attempt
+  expect state #accept_short
+  expect final true
+}
+
+test "off top on final attempt triggers straight fallback" {
+  set $at_top = false
+  set $last_attempt = true
+  send check_attempt
+  expect state #fallback_straight
+  expect final true
+}
+
+prop "seeded attempt policy always valid and final" seed = 191 trials = 100 {
+  gen $at_top in bool
+  gen $meets_min in bool
+  gen $last_attempt in bool
+  send check_attempt
+  expect valid
+  expect final true
+}

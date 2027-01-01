@@ -1,0 +1,53 @@
+@W4MazeConfigPolicy
+  $is_size_9: bool = false
+  $is_size_7: bool = false
+  $seed_zero: bool = false
+
+  #pending -> resolve_min_len [$is_size_9] -> #min_18 [final]
+  #pending -> resolve_min_len [!$is_size_9 && $is_size_7] -> #min_12 [final]
+  #pending -> resolve_min_len [!$is_size_9 && !$is_size_7] -> #min_default [final]
+
+  #pending -> resolve_seed [$seed_zero] -> #fallback_seed [final]
+  #pending -> resolve_seed [!$seed_zero] -> #use_seed [final]
+
+test "size 9 resolves to min_18" {
+  set $is_size_9 = true
+  send resolve_min_len
+  expect state #min_18
+  expect final true
+}
+
+test "size 7 resolves to min_12" {
+  set $is_size_7 = true
+  send resolve_min_len
+  expect state #min_12
+  expect final true
+}
+
+test "default size resolves to min_default" {
+  send resolve_min_len
+  expect state #min_default
+  expect final true
+}
+
+test "zero seed triggers fallback_seed" {
+  set $seed_zero = true
+  send resolve_seed
+  expect state #fallback_seed
+  expect final true
+}
+
+prop "seeded min_len policy always valid and final" seed = 173 trials = 80 {
+  gen $is_size_9 in bool
+  gen $is_size_7 in bool
+  send resolve_min_len
+  expect valid
+  expect final true
+}
+
+prop "seeded seed policy always valid and final" seed = 179 trials = 80 {
+  gen $seed_zero in bool
+  send resolve_seed
+  expect valid
+  expect final true
+}

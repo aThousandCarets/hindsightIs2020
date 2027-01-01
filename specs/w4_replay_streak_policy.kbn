@@ -1,0 +1,51 @@
+@W4ReplayStreakPolicy
+  $is_path_finish: bool = false
+  $is_path_step: bool = false
+  $is_ironman_lost: bool = false
+  $beats_best: bool = false
+
+  #pending -> apply_outcome [$is_path_finish && $beats_best] -> #win_new_best [final]
+  #pending -> apply_outcome [$is_path_finish && !$beats_best] -> #win_keep_best [final]
+  #pending -> apply_outcome [!$is_path_finish && $is_path_step && $beats_best] -> #step_new_best [final]
+  #pending -> apply_outcome [!$is_path_finish && $is_path_step && !$beats_best] -> #step_keep_best [final]
+  #pending -> apply_outcome [!$is_path_finish && !$is_path_step && $is_ironman_lost] -> #abort_ironman [final]
+  #pending -> apply_outcome [!$is_path_finish && !$is_path_step && !$is_ironman_lost] -> #void_reset [final]
+
+test "path finish beating best returns win_new_best" {
+  set $is_path_finish = true
+  set $beats_best = true
+  send apply_outcome
+  expect state #win_new_best
+  expect final true
+}
+
+test "path step not beating best returns step_keep_best" {
+  set $is_path_step = true
+  set $beats_best = false
+  send apply_outcome
+  expect state #step_keep_best
+  expect final true
+}
+
+test "ironman loss returns abort_ironman" {
+  set $is_ironman_lost = true
+  send apply_outcome
+  expect state #abort_ironman
+  expect final true
+}
+
+test "normal void returns void_reset" {
+  send apply_outcome
+  expect state #void_reset
+  expect final true
+}
+
+prop "seeded streak policy always valid and final" seed = 193 trials = 120 {
+  gen $is_path_finish in bool
+  gen $is_path_step in bool
+  gen $is_ironman_lost in bool
+  gen $beats_best in bool
+  send apply_outcome
+  expect valid
+  expect final true
+}

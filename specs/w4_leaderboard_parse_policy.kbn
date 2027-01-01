@@ -1,0 +1,71 @@
+@W4LeaderboardParsePolicy
+  $is_num: bool = false
+  $is_int: bool = false
+  $is_str: bool = false
+  $matches_int: bool = false
+  $size_ok: bool = false
+  $clue_ok: bool = false
+  $twist_ok: bool = false
+
+  #pending -> classify_int [$is_num && $is_int] -> #use_number [final]
+  #pending -> classify_int [$is_num && !$is_int] -> #invalid_nan [final]
+  #pending -> classify_int [!$is_num && $is_str && $matches_int] -> #parse_string [final]
+  #pending -> classify_int [!$is_num && $is_str && !$matches_int] -> #invalid_nan [final]
+  #pending -> classify_int [!$is_num && !$is_str] -> #invalid_nan [final]
+
+  #pending -> check_board [$size_ok && $clue_ok && $twist_ok] -> #valid_board [final]
+  #pending -> check_board [!$size_ok] -> #invalid_board [final]
+  #pending -> check_board [$size_ok && !$clue_ok] -> #invalid_board [final]
+  #pending -> check_board [$size_ok && $clue_ok && !$twist_ok] -> #invalid_board [final]
+
+test "integer number returns use_number" {
+  set $is_num = true
+  set $is_int = true
+  send classify_int
+  expect state #use_number
+  expect final true
+}
+
+test "numeric string matching regex returns parse_string" {
+  set $is_str = true
+  set $matches_int = true
+  send classify_int
+  expect state #parse_string
+  expect final true
+}
+
+test "float number returns invalid_nan" {
+  set $is_num = true
+  set $is_int = false
+  send classify_int
+  expect state #invalid_nan
+  expect final true
+}
+
+test "valid board fields return valid_board" {
+  set $size_ok = true
+  set $clue_ok = true
+  set $twist_ok = true
+  send check_board
+  expect state #valid_board
+  expect final true
+}
+
+prop "seeded classify_int always valid and final" seed = 197 trials = 100 {
+  gen $is_num in bool
+  gen $is_int in bool
+  gen $is_str in bool
+  gen $matches_int in bool
+  send classify_int
+  expect valid
+  expect final true
+}
+
+prop "seeded check_board always valid and final" seed = 199 trials = 100 {
+  gen $size_ok in bool
+  gen $clue_ok in bool
+  gen $twist_ok in bool
+  send check_board
+  expect valid
+  expect final true
+}
