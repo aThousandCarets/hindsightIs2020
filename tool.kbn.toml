@@ -7,7 +7,7 @@ machines = ["specs/site_shell.kbn"]
 
 [cli]
 bool_flags = ["check", "json", "help", "h"]
-usage = "hindsight-ctl <check|emit|emit-functions|emit-tests|status> [--root PATH] [--check] [--json]"
+usage = "hindsight-ctl <check|emit|stage-dist|emit-functions|emit-tests|status> [--root PATH] [--check] [--json]"
 
 [[commands]]
 name = "check"
@@ -18,6 +18,11 @@ pipeline = "do_check"
 name = "emit"
 summary = "Emit bespoke-app bundle for 000-hindsight-is-2020"
 pipeline = "do_emit"
+
+[[commands]]
+name = "stage-dist"
+summary = "Stage publishable static files to dist/ with 0644 perms matching CI"
+pipeline = "do_stage_dist"
 
 [[commands]]
 name = "emit-functions"
@@ -51,7 +56,31 @@ do_emit = [
   { op = "call", pipeline = "resolve_root" },
   { op = "proc.exec", cmd = "bin/koban", args = ["emit", "bespoke-app", "{{root}}/ui/hindsight.bespoke.kbn.toml", "--out", "{{root}}"], out = "em" },
   { op = "fail", when = "em.exit_code != 0", message = "{{em.stderr}}", code = 1 },
-  { op = "io.respond", fields = { ok = true }, text = "[hindsight-ctl] emit ok" },
+  { op = "call", pipeline = "stage_dist_bundle" },
+  { op = "io.respond", fields = { ok = true, out = "{{root}}", dist = "{{root}}/dist" }, text = "[hindsight-ctl] emit ok -> {{root}} (staged {{root}}/dist)" },
+]
+
+do_stage_dist = [
+  { op = "call", pipeline = "resolve_root" },
+  { op = "call", pipeline = "stage_dist_bundle" },
+  { op = "io.respond", fields = { ok = true, out = "{{root}}/dist" }, text = "[hindsight-ctl] stage-dist ok -> {{root}}/dist" },
+]
+
+stage_dist_bundle = [
+  { op = "fail", when = "!root", message = "refusing to stage dist with empty root", code = 1 },
+  { op = "fail", when = "root == '/'", message = "refusing to stage dist with root='/'", code = 1 },
+  { op = "proc.exec", cmd = "chmod", args = ["644", "{{root}}/_headers", "{{root}}/index.html", "{{root}}/index.boot.js", "{{root}}/index.css", "{{root}}/index.wasm", "{{root}}/index.sw.js", "{{root}}/index.webmanifest", "{{root}}/_redirects", "{{root}}/robots.txt", "{{root}}/CNAME", "{{root}}/favicon.png"], out = "chmod_root_res" },
+  { op = "fail", when = "chmod_root_res.exit_code != 0", message = "{{chmod_root_res.stderr}}", code = 1 },
+  { op = "proc.exec", cmd = "rm", args = ["-rf", "{{root}}/dist"], out = "rm_dist_res" },
+  { op = "fail", when = "rm_dist_res.exit_code != 0", message = "{{rm_dist_res.stderr}}", code = 1 },
+  { op = "proc.exec", cmd = "mkdir", args = ["-p", "{{root}}/dist"], out = "mkdir_dist_res" },
+  { op = "fail", when = "mkdir_dist_res.exit_code != 0", message = "{{mkdir_dist_res.stderr}}", code = 1 },
+  { op = "proc.exec", cmd = "cp", args = ["-R", "{{root}}/index.html", "{{root}}/index.boot.js", "{{root}}/index.css", "{{root}}/index.wasm", "{{root}}/index.sw.js", "{{root}}/index.webmanifest", "{{root}}/_headers", "{{root}}/_redirects", "{{root}}/robots.txt", "{{root}}/CNAME", "{{root}}/.well-known", "{{root}}/v1", "{{root}}/apple-touch-icon.png", "{{root}}/favicon.png", "{{root}}/favicon.svg", "{{root}}/icon-any-192.png", "{{root}}/icon-any-512.png", "{{root}}/icon-maskable-512.png", "{{root}}/dist/"], out = "cp_dist_res" },
+  { op = "fail", when = "cp_dist_res.exit_code != 0", message = "{{cp_dist_res.stderr}}", code = 1 },
+  { op = "proc.exec", cmd = "find", args = ["{{root}}/dist", "-type", "d", "-exec", "chmod", "755", "{}", "+"], out = "chmod_dirs_res" },
+  { op = "fail", when = "chmod_dirs_res.exit_code != 0", message = "{{chmod_dirs_res.stderr}}", code = 1 },
+  { op = "proc.exec", cmd = "find", args = ["{{root}}/dist", "-type", "f", "-exec", "chmod", "644", "{}", "+"], out = "chmod_files_res" },
+  { op = "fail", when = "chmod_files_res.exit_code != 0", message = "{{chmod_files_res.stderr}}", code = 1 },
 ]
 
 do_emit_functions = [
